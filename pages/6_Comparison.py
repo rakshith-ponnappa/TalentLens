@@ -22,6 +22,9 @@ if "scored_candidates" not in st.session_state:
 scores = st.session_state["scored_candidates"]
 red_flags = st.session_state.get("red_flag_reports", {})
 jd = st.session_state.get("jd_criteria")
+if jd is None:
+    st.warning("No job description loaded. Analyze a JD first.")
+    st.stop()
 
 if len(scores) < 2:
     st.info("Need at least 2 candidates for comparison.")
@@ -95,7 +98,7 @@ try:
         height=500,
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 except ImportError:
     st.warning("Install `plotly` for radar charts: `pip install plotly`")
@@ -118,7 +121,7 @@ table_data = {"Dimension": dimensions}
 for entry in comparison.candidates:
     table_data[entry.name] = [f"{d.raw_score:.0f}" for d in entry.dimensions]
 
-st.dataframe(table_data, use_container_width=True, hide_index=True)
+st.dataframe(table_data, width="stretch", hide_index=True)
 
 # ---------------------------------------------------------------------------
 # Overall comparison

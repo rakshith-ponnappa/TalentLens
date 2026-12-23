@@ -683,7 +683,7 @@ def _executive_summary_md(scores: list[CandidateScore], jd: JDCriteria) -> str:
     total = len(scores)
     avg_score = sum(s.overall_score for s in scores) / max(total, 1)
     top_3 = scores[:3]
-    grade_dist = {}
+    grade_dist: dict[str, int] = {}
     for s in scores:
         grade_dist[s.grade] = grade_dist.get(s.grade, 0) + 1
 

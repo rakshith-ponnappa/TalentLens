@@ -65,7 +65,7 @@ with tab_session:
                 font=dict(color="#94a3b8"),
                 height=400,
             )
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
 
         except ImportError:
             for s in scores:
@@ -137,14 +137,14 @@ with tab_session:
         # Red flag summary
         if red_flags:
             st.subheader("Red Flag Summary")
-            risk_counts = Counter()
+            risk_counts: Counter[str] = Counter()
             for rf in red_flags.values():
                 if rf:
                     risk_counts[rf.risk_level] += 1
 
             risk_colors = {"high": "#ef4444", "medium": "#eab308", "low": "#22c55e", "clean": "#38bdf8"}
-            cols = st.columns(4)
-            for col, level in zip(cols, ["high", "medium", "low", "clean"], strict=True):
+            risk_cols = st.columns(4)
+            for col, level in zip(risk_cols, ["high", "medium", "low", "clean"], strict=True):
                 with col:
                     color = risk_colors[level]
                     st.markdown(
@@ -199,7 +199,7 @@ with tab_funnel:
                     height=500,
                 )
 
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, width="stretch")
             except ImportError:
                 for stage_name, count in stage_dist.items():
                     st.markdown(f"**{stage_name}:** {count}")

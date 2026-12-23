@@ -46,6 +46,7 @@ class Config:
     credly_client_id: str
     hunter_api_key: str
     weights: Weights
+    redact_pii: bool = True  # strip personal identifiers from resumes before LLM calls
 
 
 def load_config() -> Config:
@@ -68,4 +69,5 @@ def load_config() -> Config:
         credly_client_id=os.getenv("CREDLY_CLIENT_ID", ""),
         hunter_api_key=os.getenv("HUNTER_API_KEY", ""),
         weights=weights,
+        redact_pii=os.getenv("LLM_REDACT_PII", "true").strip().lower() not in ("0", "false", "no", "off"),
     )

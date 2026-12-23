@@ -26,6 +26,7 @@ import ssl
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import requests
 from requests.exceptions import RequestException
@@ -59,7 +60,8 @@ _TIMEOUT = 10
 def _load_known_companies() -> dict:
     p = Path(__file__).parent / "data" / "known_companies.json"
     if p.exists():
-        return json.loads(p.read_text()).get("companies", {})
+        companies: dict = json.loads(p.read_text()).get("companies", {})
+        return companies
     return {}
 
 
@@ -258,7 +260,7 @@ def _check_opencorporates(name: str, api_key: str) -> dict:
 
 
 def _check_linkedin_page(company_name: str) -> dict:
-    result = {"exists": False, "employee_count": None, "founded_year": None}
+    result: dict[str, Any] = {"exists": False, "employee_count": None, "founded_year": None}
     slug = re.sub(r"[^a-z0-9]+", "-", company_name.lower()).strip("-")
     url = f"https://www.linkedin.com/company/{slug}/"
     try:
@@ -287,7 +289,7 @@ def _check_wikipedia(company_name: str) -> dict:
                 "action": "query",
                 "list": "search",
                 "srsearch": f"{company_name} company",
-                "srlimit": 3,
+                "srlimit": "3",
                 "format": "json",
             },
             headers=_API_HEADERS,
@@ -354,7 +356,7 @@ def _check_wikipedia(company_name: str) -> dict:
 
 
 def _check_wikidata(company_name: str) -> dict:
-    result = {"founded_year": None, "employee_count": None}
+    result: dict[str, Any] = {"founded_year": None, "employee_count": None}
     try:
         resp = requests.get(
             "https://www.wikidata.org/w/api.php",
@@ -362,7 +364,7 @@ def _check_wikidata(company_name: str) -> dict:
                 "action": "wbsearchentities",
                 "search": company_name,
                 "language": "en",
-                "limit": 3,
+                "limit": "3",
                 "format": "json",
             },
             headers=_API_HEADERS,
@@ -545,8 +547,8 @@ def _get_tls_cert_age(domain: str) -> int | None:
         with ctx.wrap_socket(socket.socket(), server_hostname=domain) as s:
             s.settimeout(5)
             s.connect((domain, 443))
-            cert = s.getpeercert()
-            not_before = datetime.strptime(cert["notBefore"], "%b %d %H:%M:%S %Y %Z")
+            cert = s.getpeercert() or {}
+            not_before = datetime.strptime(str(cert["notBefore"]), "%b %d %H:%M:%S %Y %Z")
             return max(0, (datetime.now() - not_before).days // 365)
     except Exception:
         return None

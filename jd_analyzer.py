@@ -15,6 +15,8 @@ from config import Config, load_config
 from llm_client import NoLLMKeyError, call_llm_json
 from models import JDCriteria
 
+_DOCUMENT_SUFFIXES = {".pdf", ".docx", ".doc", ".txt"}
+
 # --------------------------------------------------------------------------
 # Public API
 # --------------------------------------------------------------------------
@@ -27,7 +29,7 @@ def analyze_jd(source: str | Path, cfg: Config | None = None) -> JDCriteria:
     Falls back to heuristic (pattern-based) parsing if no LLM key is set.
     """
     cfg = cfg or load_config()
-    text = _extract_text(source)
+    text = extract_text(source)
     try:
         return _parse_with_llm(text, cfg)
     except NoLLMKeyError:
@@ -40,9 +42,30 @@ def analyze_jd(source: str | Path, cfg: Config | None = None) -> JDCriteria:
 # --------------------------------------------------------------------------
 
 
-def _extract_text(source: str | Path) -> str:
-    p = Path(source) if isinstance(source, str) else source
-    if p.exists():
+def resolve_source_path(source: str | Path) -> Path | None:
+    """Return the file `source` points at, or None when it is pasted text.
+
+    Pasted text is often longer than the OS file name limit, in which case
+    Path.exists() raises OSError instead of returning False. A single line that
+    looks like a document path but does not exist is an error, so that a typo is
+    never scored as if it were the document.
+    """
+    if isinstance(source, str) and ("\n" in source or len(source) > 1024):
+        return None
+    p = Path(source)
+    try:
+        if p.is_file():
+            return p
+    except (OSError, ValueError):
+        return None
+    if isinstance(source, Path) or p.suffix.lower() in _DOCUMENT_SUFFIXES:
+        raise FileNotFoundError(f"File not found: {source}")
+    return None
+
+
+def extract_text(source: str | Path) -> str:
+    p = resolve_source_path(source)
+    if p is not None:
         suffix = p.suffix.lower()
         if suffix == ".pdf":
             return _read_pdf(p)
@@ -67,7 +90,7 @@ def _read_docx(path: Path) -> str:
     try:
         from docx import Document
 
-        doc = Document(path)
+        doc = Document(str(path))
         return "\n".join(p.text for p in doc.paragraphs)
     except ImportError as exc:
         raise ImportError("Run: pip install python-docx") from exc

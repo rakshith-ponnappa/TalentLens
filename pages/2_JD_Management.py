@@ -80,7 +80,7 @@ with tab_saved:
 
 st.divider()
 
-if st.button("🔍 Parse & Analyze JD", type="primary", use_container_width=True):
+if st.button("🔍 Parse & Analyze JD", type="primary", width="stretch"):
     jd_path = st.session_state.get("_jd_upload_path")
     if not jd_path:
         st.error("Upload or paste a JD first.")

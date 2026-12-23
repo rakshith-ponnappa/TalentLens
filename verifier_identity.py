@@ -463,7 +463,7 @@ def _check_institution_wikipedia(name: str) -> bool:
                 "action": "query",
                 "list": "search",
                 "srsearch": f"{name} university OR college OR institute",
-                "srlimit": 3,
+                "srlimit": "3",
                 "format": "json",
             },
             headers=_API_HEADERS,

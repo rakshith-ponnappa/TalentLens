@@ -47,7 +47,8 @@ _TIMEOUT = 8
 
 def _load_registry() -> list[dict]:
     if _REGISTRY_PATH.exists():
-        return json.loads(_REGISTRY_PATH.read_text())["certifications"]
+        certifications: list[dict] = json.loads(_REGISTRY_PATH.read_text())["certifications"]
+        return certifications
     return []
 
 

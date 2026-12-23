@@ -25,6 +25,9 @@ if "scored_candidates" not in st.session_state:
 
 scores = st.session_state["scored_candidates"]
 jd = st.session_state.get("jd_criteria")
+if jd is None:
+    st.warning("No job description loaded. Analyze a JD first.")
+    st.stop()
 
 # ---------------------------------------------------------------------------
 # Export options
@@ -78,8 +81,7 @@ with tab_single:
                         st.components.v1.html(data, height=600, scrolling=True)
                     st.download_button(f"⬇️ Download {fmt.upper()}", data=data, file_name=p.name, mime=mime)
                 else:
-                    data = p.read_bytes()
-                    st.download_button(f"⬇️ Download {fmt.upper()}", data=data, file_name=p.name, mime=mime)
+                    st.download_button(f"⬇️ Download {fmt.upper()}", data=p.read_bytes(), file_name=p.name, mime=mime)
 
             except Exception as e:
                 st.error(f"Export failed: {e}")

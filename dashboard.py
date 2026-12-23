@@ -171,7 +171,7 @@ with st.sidebar:
 
     st.markdown("---")
     run_verify = st.checkbox("Run Background Verification", value=True)
-    run_btn = st.button("🚀 Screen Candidates", type="primary", use_container_width=True)
+    run_btn = st.button("🚀 Screen Candidates", type="primary", width="stretch")
 
     st.markdown("---")
     st.markdown("### ⚙️ Scoring Weights")
@@ -190,7 +190,7 @@ with st.sidebar:
 def _save_upload(uploaded_file) -> Path:
     tmp = Path(__file__).parent / "data" / ".tmp"
     tmp.mkdir(exist_ok=True)
-    p = tmp / uploaded_file.name
+    p: Path = tmp / uploaded_file.name
     p.write_bytes(uploaded_file.read())
     uploaded_file.seek(0)
     return p
@@ -380,7 +380,7 @@ if scores:
     df = pd.DataFrame(rows)
     st.dataframe(
         df,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         column_config={
             "Rank": st.column_config.NumberColumn("Rank", width="small"),
@@ -454,7 +454,7 @@ if scores:
             margin=dict(l=40, r=40, t=40, b=40),
             legend=dict(orientation="h", y=-0.15),
         )
-        st.plotly_chart(fig_bar, use_container_width=True)
+        st.plotly_chart(fig_bar, width="stretch")
 
     # -----------------------------------------------------------------------
     # Candidate Detail Cards
@@ -520,7 +520,7 @@ if scores:
                     height=300,
                     margin=dict(l=60, r=60, t=30, b=30),
                 )
-                st.plotly_chart(fig_radar, use_container_width=True)
+                st.plotly_chart(fig_radar, width="stretch")
 
             with detail_c2:
                 st.markdown("**Score Points**")
@@ -545,7 +545,7 @@ if scores:
                 }
                 score_df = pd.DataFrame(score_data)
                 score_df["%"] = (score_df["Points"] / score_df["Max"] * 100).round(0).astype(int).astype(str) + "%"
-                st.dataframe(score_df, hide_index=True, use_container_width=True)
+                st.dataframe(score_df, hide_index=True, width="stretch")
                 st.markdown(f"**Total: {s.overall_score:.1f} / 100**")
 
             # Skills detail

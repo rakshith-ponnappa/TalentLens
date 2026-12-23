@@ -17,8 +17,8 @@ Usage examples:
   # Show detail for a specific candidate
   python main.py detail --resume r1.pdf
 
-  # Re-run verification only
-  python main.py verify --resume r1.pdf
+  # Show the redacted text an LLM provider would receive
+  python main.py redact r1.pdf
 """
 
 from __future__ import annotations
@@ -31,7 +31,8 @@ from typing import Annotated
 import typer
 
 from config import load_config
-from jd_analyzer import analyze_jd
+from jd_analyzer import analyze_jd, resolve_source_path
+from redaction import redact_resume
 from report_generator import (
     console,
     export_json,
@@ -39,7 +40,7 @@ from report_generator import (
     print_jd_summary,
     print_rankings,
 )
-from resume_parser import parse_resume
+from resume_parser import MAX_PROMPT_CHARS, extract_text, parse_resume
 from scorer import rank_candidates, score_candidate
 from verifier import run_verification
 
@@ -65,7 +66,8 @@ def _save_jd_session(jd_path: str) -> None:
 
 def _load_jd_path() -> str | None:
     if _SESSION_FILE.exists():
-        return json.loads(_SESSION_FILE.read_text()).get("jd_path")
+        jd_path: str | None = json.loads(_SESSION_FILE.read_text()).get("jd_path")
+        return jd_path
     return None
 
 
@@ -80,10 +82,12 @@ def jd(
 ):
     """Parse and display a Job Description. Saves it for the next `screen` run."""
     cfg = load_config()
-    p = Path(source)
-
-    if not p.exists():
-        console.print("[yellow]File not found - treating input as raw text.[/yellow]")
+    try:
+        if resolve_source_path(source) is None:
+            console.print("[yellow]Treating input as pasted text, not a file.[/yellow]")
+    except FileNotFoundError as exc:
+        console.print(f"[bold red]{exc}[/bold red]")
+        raise typer.Exit(1) from exc
 
     with console.status("[bold cyan]Analyzing Job Description…[/bold cyan]"):
         jd_criteria = analyze_jd(source, cfg)
@@ -97,7 +101,7 @@ def jd(
 @app.command()
 def screen(
     resumes: Annotated[list[str], typer.Argument(help="Resume files (PDF/DOCX/TXT)")],
-    jd_source: str = typer.Option(None, "--jd", "-j", help="JD file (uses session if omitted)"),
+    jd_source: str | None = typer.Option(None, "--jd", "-j", help="JD file (uses session if omitted)"),
     no_verify: bool = typer.Option(False, "--no-verify", help="Skip background verification"),
     detail: bool = typer.Option(False, "--detail", "-d", help="Show per-candidate detail"),
     export: bool = typer.Option(True, "--export/--no-export", help="Export JSON report"),
@@ -188,7 +192,7 @@ def run(
 @app.command()
 def detail_cmd(
     resume: str = typer.Argument(..., help="Resume file"),
-    jd_source: str = typer.Option(None, "--jd", "-j"),
+    jd_source: str | None = typer.Option(None, "--jd", "-j"),
     no_verify: bool = typer.Option(False, "--no-verify"),
 ):
     """Show full detail report for a single candidate."""
@@ -211,6 +215,19 @@ def detail_cmd(
     score = score_candidate(candidate, jd_criteria, ver, cfg)
     score.rank = 1
     print_candidate_detail(score)
+
+
+@app.command()
+def redact(resume: str = typer.Argument(..., help="Resume file")):
+    """Print the redacted resume text, exactly as an LLM provider would receive it."""
+    try:
+        result = redact_resume(extract_text(resume))
+    except FileNotFoundError as exc:
+        console.print(f"[bold red]{exc}[/bold red]")
+        raise typer.Exit(1) from exc
+    typer.echo(result.text[:MAX_PROMPT_CHARS])
+    summary = ", ".join(f"{kind}={count}" for kind, count in sorted(result.counts.items())) or "nothing found"
+    typer.echo(f"\nRedacted: {summary}", err=True)
 
 
 # --------------------------------------------------------------------------

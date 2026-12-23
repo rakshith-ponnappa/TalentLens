@@ -21,6 +21,9 @@ if "scored_candidates" not in st.session_state:
 
 scores = st.session_state["scored_candidates"]
 jd = st.session_state.get("jd_criteria")
+if jd is None:
+    st.warning("No job description loaded. Analyze a JD first.")
+    st.stop()
 
 # ---------------------------------------------------------------------------
 # Select candidate

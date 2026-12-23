@@ -17,6 +17,7 @@ import json
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -116,14 +117,15 @@ st.markdown(
 # ---------------------------------------------------------------------------
 # Session state defaults
 # ---------------------------------------------------------------------------
-for key, default in {
+_DEFAULTS: dict[str, Any] = {
     "jd_criteria": None,
     "scores": [],
     "agent_results": {},
     "questionnaires": {},
     "jd_text": "",
     "last_session_id": None,
-}.items():
+}
+for key, default in _DEFAULTS.items():
     if key not in st.session_state:
         st.session_state[key] = default
 
@@ -145,7 +147,7 @@ with st.sidebar:
     st.markdown("---")
     run_verify = st.checkbox("Run Background Verification", value=True)
     run_agents = st.checkbox("Run Agent Panel Evaluation", value=True)
-    run_btn = st.button("🚀 Screen Candidates", type="primary", use_container_width=True)
+    run_btn = st.button("🚀 Screen Candidates", type="primary", width="stretch")
 
     st.markdown("---")
     st.markdown("### ⚙️ Scoring Weights")
@@ -164,7 +166,7 @@ with st.sidebar:
 def _save_upload(uploaded_file) -> Path:
     tmp = Path(__file__).parent / "data" / ".tmp"
     tmp.mkdir(exist_ok=True)
-    p = tmp / uploaded_file.name
+    p: Path = tmp / uploaded_file.name
     p.write_bytes(uploaded_file.read())
     uploaded_file.seek(0)
     return p
@@ -275,8 +277,9 @@ if run_btn:
     questionnaires = {}
     for s in ranked:
         try:
-            consensus = agent_results.get(s.candidate.name)
-            questionnaires[s.candidate.name] = generate_questionnaire(s.candidate, jd, s, consensus)
+            questionnaires[s.candidate.name] = generate_questionnaire(
+                s.candidate, jd, s, agent_results.get(s.candidate.name)
+            )
         except Exception as exc:
             st.warning(f"Interview questions not generated for {s.candidate.name}: {exc}")
     st.session_state.questionnaires = questionnaires
@@ -362,8 +365,8 @@ with tab_screen:
             req_match = len(s.matched_required_skills)
             li = s.verification.linkedin
             li_status = "✅" if (li and li.url_resolves) else "⚠️" if (li and li.url) else "❌"
-            consensus = agent_results.get(s.candidate.name)
-            agent_rec = consensus.consensus_recommendation if consensus else "N/A"
+            panel = agent_results.get(s.candidate.name)
+            agent_rec = panel.consensus_recommendation if panel else "N/A"
 
             rows.append(
                 {
@@ -379,7 +382,7 @@ with tab_screen:
                     "Email": s.candidate.email,
                 }
             )
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
         # Stacked bar chart
         if len(scores) > 1:
@@ -411,7 +414,7 @@ with tab_screen:
                 margin=dict(l=40, r=40, t=40, b=40),
                 legend=dict(orientation="h", y=-0.15),
             )
-            st.plotly_chart(fig_bar, use_container_width=True)
+            st.plotly_chart(fig_bar, width="stretch")
 
         # Candidate detail cards
         st.markdown('<div class="section-header">👤 Candidate Details</div>', unsafe_allow_html=True)
@@ -471,7 +474,7 @@ with tab_screen:
                         height=280,
                         margin=dict(l=60, r=60, t=20, b=20),
                     )
-                    st.plotly_chart(fig_r, use_container_width=True)
+                    st.plotly_chart(fig_r, width="stretch")
                 with rc2:
                     st.markdown("**Score Points**")
                     score_df = pd.DataFrame(
@@ -482,7 +485,7 @@ with tab_screen:
                             "%": [f"{p:.0f}%" for p in pcts],
                         }
                     )
-                    st.dataframe(score_df, hide_index=True, use_container_width=True)
+                    st.dataframe(score_df, hide_index=True, width="stretch")
                     st.markdown(f"**Total: {s.overall_score:.1f} / 100**")
 
                     # Skill gap
@@ -675,7 +678,7 @@ with tab_agents:
                 height=350,
                 margin=dict(l=80, r=80, t=30, b=30),
             )
-            st.plotly_chart(fig_agent, use_container_width=True)
+            st.plotly_chart(fig_agent, width="stretch")
 
             # Discussion log
             st.markdown("### 💬 Agent Discussion")
@@ -749,7 +752,7 @@ with tab_history:
                     "Top Score": f"{sess['top_score']:.1f}",
                 }
             )
-        st.dataframe(pd.DataFrame(sess_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(sess_rows), width="stretch", hide_index=True)
 
         # Session detail
         selected_session = st.selectbox(
@@ -767,33 +770,31 @@ with tab_history:
 
             if cands:
                 st.markdown(f"### Candidates in Session {selected_session}")
-                for cand in cands:
-                    with st.expander(
-                        f"#{cand['rank']} — {cand['name']} | {cand['overall_score']}/100 | {cand['grade']}"
-                    ):
+                for row in cands:
+                    with st.expander(f"#{row['rank']} — {row['name']} | {row['overall_score']}/100 | {row['grade']}"):
                         dc1, dc2, dc3 = st.columns(3)
                         with dc1:
-                            st.write(f"📧 {cand['email']}")
-                            st.write(f"📱 {cand['phone']}")
-                            st.write(f"📍 {cand['location']}")
+                            st.write(f"📧 {row['email']}")
+                            st.write(f"📱 {row['phone']}")
+                            st.write(f"📍 {row['location']}")
                         with dc2:
-                            st.write(f"🕐 {cand['experience_years']:.1f} years")
-                            st.write(f"🔗 {cand['linkedin'] or 'N/A'}")
-                            st.write(f"📁 {cand['source_file']}")
+                            st.write(f"🕐 {row['experience_years']:.1f} years")
+                            st.write(f"🔗 {row['linkedin'] or 'N/A'}")
+                            st.write(f"📁 {row['source_file']}")
                         with dc3:
-                            if isinstance(cand["breakdown"], dict):
-                                for k, v in cand["breakdown"].items():
+                            if isinstance(row["breakdown"], dict):
+                                for k, v in row["breakdown"].items():
                                     st.write(f"**{k}:** {v}")
 
                         # Skills
-                        if isinstance(cand["matched_required"], list) and cand["matched_required"]:
-                            st.success(f"✅ Matched: {', '.join(cand['matched_required'])}")
-                        if isinstance(cand["missing_required"], list) and cand["missing_required"]:
-                            st.error(f"❌ Missing: {', '.join(cand['missing_required'])}")
+                        if isinstance(row["matched_required"], list) and row["matched_required"]:
+                            st.success(f"✅ Matched: {', '.join(row['matched_required'])}")
+                        if isinstance(row["missing_required"], list) and row["missing_required"]:
+                            st.error(f"❌ Missing: {', '.join(row['missing_required'])}")
 
                         # Agent consensus
-                        if isinstance(cand["agent_consensus"], dict) and cand["agent_consensus"]:
-                            ac = cand["agent_consensus"]
+                        if isinstance(row["agent_consensus"], dict) and row["agent_consensus"]:
+                            ac = row["agent_consensus"]
                             if "consensus_score" in ac:
                                 st.markdown(
                                     f"**Agent Consensus:** {ac.get('consensus_score', 'N/A')}/100 — "
@@ -887,7 +888,7 @@ with tab_analytics:
             height=300,
             margin=dict(l=40, r=40, t=30, b=30),
         )
-        st.plotly_chart(fig_grade, use_container_width=True)
+        st.plotly_chart(fig_grade, width="stretch")
 
     # Monthly trend
     monthly = stats.get("monthly_trend", [])
@@ -919,7 +920,7 @@ with tab_analytics:
             yaxis2=dict(title="Avg Score", overlaying="y", side="right"),
             legend=dict(orientation="h", y=-0.15),
         )
-        st.plotly_chart(fig_trend, use_container_width=True)
+        st.plotly_chart(fig_trend, width="stretch")
 
     # All candidates table
     st.markdown("### 📋 All Scanned Candidates")
@@ -943,7 +944,7 @@ with tab_analytics:
                     "Date": c.get("session_date", c.get("scanned_at", "")),
                 }
             )
-        st.dataframe(pd.DataFrame(cand_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(cand_rows), width="stretch", hide_index=True)
     else:
         st.info("No candidates in history yet.")
 

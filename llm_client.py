@@ -12,6 +12,9 @@ from typing import Any
 
 from config import Config
 
+# Used when LLM_PROVIDER=anthropic but LLM_MODEL is unset or names another vendor's model.
+_ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-5-6"
+
 # --------------------------------------------------------------------------
 # Exceptions
 # --------------------------------------------------------------------------
@@ -43,7 +46,8 @@ def call_llm_json(prompt: str, system: str, cfg: Config) -> dict[str, Any]:
     raw = call_llm(prompt, system, cfg)
     # Strip markdown code fences if present
     raw = re.sub(r"```(?:json)?", "", raw).strip().rstrip("`").strip()
-    return json.loads(raw)
+    data: dict[str, Any] = json.loads(raw)
+    return data
 
 
 # --------------------------------------------------------------------------
@@ -84,11 +88,11 @@ def _anthropic(prompt: str, system: str, cfg: Config) -> str:
     try:
         client = anthropic.Anthropic(api_key=cfg.anthropic_api_key)
         message = client.messages.create(
-            model="claude-3-5-sonnet-20241022",
+            model=cfg.llm_model if cfg.llm_model.startswith("claude") else _ANTHROPIC_DEFAULT_MODEL,
             max_tokens=4096,
             system=system + "\nAlways respond with valid JSON only.",
             messages=[{"role": "user", "content": prompt}],
         )
-        return message.content[0].text
+        return "".join(block.text for block in message.content if block.type == "text")
     except AnthAuthError as exc:
         raise NoLLMKeyError("Anthropic API key is invalid or expired. Falling back to heuristic mode.") from exc

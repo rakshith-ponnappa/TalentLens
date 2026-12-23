@@ -52,7 +52,7 @@ with col_opts2:
 # Run screening
 # ---------------------------------------------------------------------------
 
-if st.button("🚀 Screen All Resumes", type="primary", use_container_width=True, disabled=not uploaded_files):
+if st.button("🚀 Screen All Resumes", type="primary", width="stretch", disabled=not uploaded_files):
     cfg = load_config()
     tmp_dir = Path(__file__).resolve().parent.parent / "data" / ".tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
@@ -152,10 +152,10 @@ if st.button("🚀 Screen All Resumes", type="primary", use_container_width=True
             "F": "🔴",
         }
         icon = grade_colors.get(s.grade, "⚪")
-        rf = red_flag_reports.get(s.candidate.name)
+        flags = red_flag_reports.get(s.candidate.name)
         rf_label = ""
-        if rf and rf.total_flags > 0:
-            rf_label = f"  |  ⚠️ {rf.total_flags} flag(s)"
+        if flags and flags.total_flags > 0:
+            rf_label = f"  |  ⚠️ {flags.total_flags} flag(s)"
 
         with st.container():
             col1, col2, col3, col4, col5 = st.columns([1, 4, 2, 2, 2])

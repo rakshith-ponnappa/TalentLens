@@ -27,7 +27,7 @@ synthesises all perspectives into a final consensus.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from models import CandidateProfile, CandidateScore, JDCriteria, VerificationResults
 
@@ -1552,7 +1552,7 @@ _ALL_AGENTS = [
 ]
 
 # Public catalogue for UI agent picker
-AGENT_CATALOGUE = [
+AGENT_CATALOGUE: list[dict[str, Any]] = [
     {
         "name": a.name,
         "persona": a.persona,

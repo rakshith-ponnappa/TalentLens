@@ -12,13 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from agents import ConsensusResult
 from models import CandidateProfile, CandidateScore, JDCriteria
-
-# Try importing agent types  -  optional dependency
-try:
-    from agents import ConsensusResult
-except ImportError:
-    ConsensusResult = None
 
 
 @dataclass
@@ -170,7 +165,7 @@ def generate_questionnaire(
     candidate: CandidateProfile,
     jd: JDCriteria,
     score: CandidateScore,
-    consensus: object = None,  # ConsensusResult
+    consensus: ConsensusResult | None = None,
 ) -> InterviewQuestionnaire:
     """Generate a complete interview questionnaire for a candidate."""
     from datetime import datetime
@@ -275,7 +270,7 @@ def generate_questionnaire(
     sections["Situational"] = situational_qs
 
     # --- 4. Agent-driven Questions (from consensus) ---
-    if consensus and hasattr(consensus, "evaluations"):
+    if consensus:
         agent_qs = []
         for ev in consensus.evaluations:
             for q in ev.key_questions[:1]:  # top question per agent

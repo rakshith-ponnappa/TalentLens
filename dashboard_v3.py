@@ -22,6 +22,7 @@ import pickle
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -57,14 +58,14 @@ from verifier import run_verification
 logger = logging.getLogger(__name__)
 
 
-def _cand_key(cand) -> str:
+def _cand_key(cand: Any) -> str:
     """Unique key for a candidate — use source_file (unique per upload), fallback to name."""
     if hasattr(cand, "source_file") and cand.source_file:
-        return cand.source_file
+        return str(cand.source_file)
     if hasattr(cand, "candidate"):
         # CandidateScore wrapper
         c = cand.candidate
-        return c.source_file if c.source_file else c.name
+        return str(c.source_file or c.name)
     return str(cand)
 
 
@@ -473,7 +474,7 @@ st.markdown(
 _SESSION_FILE = Path(__file__).parent / "data" / ".session_state.pkl"
 _UPLOAD_DIR = Path(__file__).parent / "data" / ".uploads"
 
-_DEFAULTS = {
+_DEFAULTS: dict[str, Any] = {
     "jd_criteria": None,
     "scores": [],
     "agent_results": {},
@@ -546,7 +547,7 @@ def _restore_state_from_disk():
         return False
     try:
         with open(_SESSION_FILE, "rb") as f:
-            data = pickle.load(f)  # noqa: S301  — trusted local file only
+            data = pickle.load(f)  # noqa: S301  # nosec B301
         if not isinstance(data, dict):
             return False
         has_data = bool(data.get("scores") or data.get("pipeline_completed"))
@@ -580,7 +581,7 @@ _had_saved_session = _restore_state_from_disk()
 def _save_upload(uploaded_file) -> Path:
     tmp = Path(__file__).parent / "data" / ".tmp"
     tmp.mkdir(exist_ok=True)
-    p = tmp / uploaded_file.name
+    p: Path = tmp / uploaded_file.name
     p.write_bytes(uploaded_file.read())
     uploaded_file.seek(0)
     return p
@@ -803,7 +804,7 @@ with st.sidebar:
         )
 
         # Clear session button
-        if st.button("🗑️ Clear Current Session", use_container_width=True):
+        if st.button("🗑️ Clear Current Session", width="stretch"):
             _clear_persisted_state()
             st.rerun()
     elif _had_saved_session and st.session_state.pipeline_completed:
@@ -1034,15 +1035,15 @@ if selected_page == "🏠 Welcome":
     st.markdown('<div class="sec-header green">⚡ Quick Start</div>', unsafe_allow_html=True)
     qc1, qc2, qc3 = st.columns(3)
     with qc1:
-        if st.button("📄 Create a JD", use_container_width=True):
+        if st.button("📄 Create a JD", width="stretch"):
             st.session_state.current_page = "📄 JD Management"
             st.rerun()
     with qc2:
-        if st.button("🔍 Start Screening", type="primary", use_container_width=True):
+        if st.button("🔍 Start Screening", type="primary", width="stretch"):
             st.session_state.current_page = "🔍 Screening"
             st.rerun()
     with qc3:
-        if st.button("📅 View History", use_container_width=True):
+        if st.button("📅 View History", width="stretch"):
             st.session_state.current_page = "📅 History"
             st.rerun()
 
@@ -1094,9 +1095,9 @@ elif selected_page == "📄 JD Management":
             if jd_upload:
                 p = _save_upload(jd_upload)
                 try:
-                    from jd_analyzer import _extract_text
+                    from jd_analyzer import extract_text
 
-                    jd_text_input = _extract_text(p)
+                    jd_text_input = extract_text(p)
                     st.text_area(
                         "Extracted Text:", value=jd_text_input, height=200, key="jd_extracted_preview", disabled=True
                     )
@@ -1105,7 +1106,7 @@ elif selected_page == "📄 JD Management":
 
         col_save, col_preview = st.columns(2)
         with col_save:
-            if st.button("💾 Save JD", type="primary", use_container_width=True):
+            if st.button("💾 Save JD", type="primary", width="stretch"):
                 if not jd_name.strip():
                     st.error("Please provide a JD name.")
                 elif not jd_text_input.strip():
@@ -1125,7 +1126,7 @@ elif selected_page == "📄 JD Management":
                     st.rerun()
 
         with col_preview:
-            if jd_text_input.strip() and st.button("👁️ Preview Analysis", use_container_width=True):
+            if jd_text_input.strip() and st.button("👁️ Preview Analysis", width="stretch"):
                 with st.spinner("Analyzing…"):
                     try:
                         cfg = load_config()
@@ -1167,7 +1168,7 @@ elif selected_page == "📄 JD Management":
                         "Used": jd_item.get("use_count", 0),
                     }
                 )
-            st.dataframe(pd.DataFrame(jd_rows), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(jd_rows), width="stretch", hide_index=True)
 
             selected_jd_id = st.selectbox(
                 "Select JD to view/edit:",
@@ -1191,18 +1192,18 @@ elif selected_page == "📄 JD Management":
 
                     ec1, ec2, ec3 = st.columns(3)
                     with ec1:
-                        if st.button("💾 Update", use_container_width=True):
+                        if st.button("💾 Update", width="stretch"):
                             new_tags = [t.strip() for t in new_tags_str.split(",") if t.strip()]
                             update_jd(selected_jd_id, name=new_name, jd_text=new_text, tags=new_tags)
                             st.success("✅ Updated!")
                             st.rerun()
                     with ec2:
-                        if st.button("📋 Use for Screening", use_container_width=True, type="primary"):
+                        if st.button("📋 Use for Screening", width="stretch", type="primary"):
                             st.session_state.selected_jd_id = selected_jd_id
                             st.session_state.jd_text = jd_detail["jd_text"]
                             st.success("JD selected! Navigate to Screening page.")
                     with ec3:
-                        if st.button("🗑️ Delete", use_container_width=True):
+                        if st.button("🗑️ Delete", width="stretch"):
                             delete_jd(selected_jd_id)
                             st.success("Deleted.")
                             st.rerun()
@@ -1237,7 +1238,7 @@ elif selected_page == "📄 JD Management":
         ai_certs = st.text_input("Preferred Certifications", placeholder="e.g. AWS SAA, CKA")
         ai_extra = st.text_area("Additional Notes", height=80, placeholder="e.g. On-call rotation required...")
 
-        if st.button("🪄 Generate JD", type="primary", use_container_width=True):
+        if st.button("🪄 Generate JD", type="primary", width="stretch"):
             if not ai_title.strip():
                 st.error("Please provide at least a job title.")
             else:
@@ -1476,7 +1477,7 @@ elif selected_page == "🔍 Screening":
 
     # Step 4: Run
     st.markdown('<div class="sec-header yellow">🚀 Step 4 — Run Screening</div>', unsafe_allow_html=True)
-    run_btn = st.button("🚀 Screen Candidates", type="primary", use_container_width=True)
+    run_btn = st.button("🚀 Screen Candidates", type="primary", width="stretch")
 
     if run_btn:
         cfg = load_config()
@@ -1598,8 +1599,9 @@ elif selected_page == "🔍 Screening":
         questionnaires = {}
         for s in ranked:
             try:
-                consensus = agent_results.get(_cand_key(s))
-                questionnaires[_cand_key(s)] = generate_questionnaire(s.candidate, jd, s, consensus)
+                questionnaires[_cand_key(s)] = generate_questionnaire(
+                    s.candidate, jd, s, agent_results.get(_cand_key(s))
+                )
             except Exception as exc:
                 st.warning(f"Interview questions not generated for {s.candidate.name}: {exc}")
         st.session_state.questionnaires = questionnaires
@@ -1689,8 +1691,8 @@ elif selected_page == "📊 Results":
                 for idx, col in enumerate(ring_cols[: min(len(scores), 5)]):
                     s = scores[idx]
                     medal = "🥇" if idx == 0 else "🥈" if idx == 1 else "🥉" if idx == 2 else f"#{idx + 1}"
-                    consensus = agent_results.get(_cand_key(s))
-                    agent_score = f"{consensus.consensus_score:.0f}" if consensus else "—"
+                    panel = agent_results.get(_cand_key(s))
+                    agent_score = f"{panel.consensus_score:.0f}" if panel else "—"
                     with col:
                         st.markdown(_score_ring(s.overall_score, s.candidate.name[:15]), unsafe_allow_html=True)
                         st.markdown(
@@ -1738,8 +1740,8 @@ elif selected_page == "📊 Results":
                 req_match = len(s.matched_required_skills)
                 li = s.verification.linkedin
                 li_status = "✅" if (li and li.url_resolves) else "⚠️" if (li and li.url) else "❌"
-                consensus = agent_results.get(_cand_key(s))
-                agent_rec = consensus.consensus_recommendation if consensus else "N/A"
+                panel = agent_results.get(_cand_key(s))
+                agent_rec = panel.consensus_recommendation if panel else "N/A"
                 rows.append(
                     {
                         "Rank": f"#{s.rank}",
@@ -1753,7 +1755,7 @@ elif selected_page == "📊 Results":
                         "Agent": agent_rec,
                     }
                 )
-            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
             # Stacked bar comparison
             if len(scores) > 1:
@@ -1787,7 +1789,7 @@ elif selected_page == "📊 Results":
                     margin=dict(l=40, r=20, t=20, b=40),
                     legend=dict(orientation="h", y=-0.2, font=dict(size=11)),
                 )
-                st.plotly_chart(fig_bar, use_container_width=True)
+                st.plotly_chart(fig_bar, width="stretch")
 
         # ═══════════════════════════════════════════════
         # VIEW: COMPARE (side-by-side)
@@ -1887,7 +1889,7 @@ elif selected_page == "📊 Results":
                 margin=dict(l=80, r=80, t=30, b=30),
                 legend=dict(orientation="h", y=-0.1, font=dict(size=12)),
             )
-            st.plotly_chart(fig_cmp, use_container_width=True)
+            st.plotly_chart(fig_cmp, width="stretch")
 
             # Dimension-by-dimension comparison
             st.markdown('<div class="sec-header">📊 Dimension Breakdown</div>', unsafe_allow_html=True)
@@ -1902,7 +1904,7 @@ elif selected_page == "📊 Results":
                         f"{right_name[:15]}": f"{vr:.1f}/{mx}",
                     }
                 )
-            st.dataframe(pd.DataFrame(dim_rows), hide_index=True, use_container_width=True)
+            st.dataframe(pd.DataFrame(dim_rows), hide_index=True, width="stretch")
 
             # Skills diff
             sk_left = set(s.lower() for s in left_s.matched_required_skills)
@@ -1938,8 +1940,8 @@ elif selected_page == "📊 Results":
             st.markdown('<div class="sec-header">👤 Candidate Detail Cards</div>', unsafe_allow_html=True)
             for s in scores:
                 medal = "🥇" if s.rank == 1 else "🥈" if s.rank == 2 else "🥉" if s.rank == 3 else f"#{s.rank}"
-                consensus = agent_results.get(_cand_key(s))
-                agent_badge = f" · 🤖 {consensus.consensus_recommendation}" if consensus else ""
+                panel = agent_results.get(_cand_key(s))
+                agent_badge = f" · 🤖 {panel.consensus_recommendation}" if panel else ""
                 with st.expander(
                     f"{medal}  {s.candidate.name}  ·  {s.overall_score:.1f}/100  ·  {s.grade}{agent_badge}",
                     expanded=(s.rank == 1),
@@ -1949,8 +1951,8 @@ elif selected_page == "📊 Results":
                     with tc1:
                         st.markdown(_score_ring(s.overall_score, "Overall"), unsafe_allow_html=True)
                         st.markdown("<div style='height:24px'></div>", unsafe_allow_html=True)
-                        if consensus:
-                            st.markdown(_score_ring(consensus.consensus_score, "Agent"), unsafe_allow_html=True)
+                        if panel:
+                            st.markdown(_score_ring(panel.consensus_score, "Agent"), unsafe_allow_html=True)
                     with tc2:
                         st.markdown(f"### {s.candidate.name}")
                         st.markdown(f"📧 {s.candidate.email or 'N/A'}  ·  📱 {s.candidate.phone or 'N/A'}")
@@ -1961,12 +1963,12 @@ elif selected_page == "📊 Results":
                             s.verification.linkedin.url if s.verification.linkedin else ""
                         )
                         st.markdown(f"🔗 {li_url or 'N/A'}  ·  🐙 {s.candidate.github_url or 'N/A'}")
-                        if consensus:
+                        if panel:
                             st.markdown(
-                                f"🤖 **{consensus.consensus_recommendation}** · Confidence: **{consensus.confidence:.0%}**"
+                                f"🤖 **{panel.consensus_recommendation}** · Confidence: **{panel.confidence:.0%}**"
                             )
-                            if consensus.risk_flags:
-                                for rf in consensus.risk_flags[:3]:
+                            if panel.risk_flags:
+                                for rf in panel.risk_flags[:3]:
                                     st.caption(rf)
                     with tc3:
                         st.markdown(
@@ -2031,7 +2033,7 @@ elif selected_page == "📊 Results":
                             height=280,
                             margin=dict(l=60, r=60, t=15, b=15),
                         )
-                        st.plotly_chart(fig_r, use_container_width=True)
+                        st.plotly_chart(fig_r, width="stretch")
                     with rc2:
                         score_df = pd.DataFrame(
                             {
@@ -2041,7 +2043,7 @@ elif selected_page == "📊 Results":
                                 "Pct": [f"{p:.0f}%" for p in pcts],
                             }
                         )
-                        st.dataframe(score_df, hide_index=True, use_container_width=True)
+                        st.dataframe(score_df, hide_index=True, width="stretch")
                         st.markdown(f"**Total: {s.overall_score:.1f} / 100**")
                         if jd:
                             gap = compute_skill_gap(s.candidate.skills, s.candidate.raw_text, jd)
@@ -2102,7 +2104,7 @@ elif selected_page == "📊 Results":
 
         # Export
         st.markdown("---")
-        if st.button("📥 Download JSON Report", use_container_width=True):
+        if st.button("📥 Download JSON Report", width="stretch"):
             from report_generator import _score_to_dict
 
             data = {
@@ -2301,7 +2303,7 @@ elif selected_page == "🤖 Agent Panel":
                 margin=dict(l=90, r=90, t=30, b=30),
                 legend=dict(orientation="h", y=-0.08, font=dict(size=10)),
             )
-            st.plotly_chart(fig_agent, use_container_width=True)
+            st.plotly_chart(fig_agent, width="stretch")
 
             # ── Score heatmap bar ──
             st.markdown('<div class="sec-header cyan">📊 Agent Score Distribution</div>', unsafe_allow_html=True)
@@ -2341,7 +2343,7 @@ elif selected_page == "🤖 Agent Panel":
                 yaxis=dict(autorange="reversed"),
                 xaxis=dict(range=[0, 100], gridcolor="rgba(0,0,0,0.04)"),
             )
-            st.plotly_chart(fig_bar, use_container_width=True)
+            st.plotly_chart(fig_bar, width="stretch")
 
             # ── Discussion log ──
             if consensus.discussion:
@@ -2424,7 +2426,7 @@ elif selected_page == "📅 History":
                     "Top Score": f"{sess['top_score']:.1f}",
                 }
             )
-        st.dataframe(pd.DataFrame(sess_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(sess_rows), width="stretch", hide_index=True)
 
         selected_session = st.selectbox(
             "View session details:",
@@ -2439,7 +2441,7 @@ elif selected_page == "📅 History":
                 if (
                     st.session_state.scores
                     and st.session_state.get("last_session_id") == selected_session
-                    and st.button("📊 View in Results", use_container_width=True)
+                    and st.button("📊 View in Results", width="stretch")
                 ):
                     st.session_state.auto_navigate_to = "📊 Results"
                     st.rerun()
@@ -2451,31 +2453,29 @@ elif selected_page == "📅 History":
 
             if cands:
                 st.markdown(f"### 📋 Session {selected_session} — {len(cands)} candidates")
-                for cand in cands:
-                    with st.expander(
-                        f"#{cand['rank']} · {cand['name']} · {cand['overall_score']}/100 · {cand['grade']}"
-                    ):
+                for row in cands:
+                    with st.expander(f"#{row['rank']} · {row['name']} · {row['overall_score']}/100 · {row['grade']}"):
                         dc1, dc2, dc3 = st.columns(3)
                         with dc1:
-                            st.write(f"📧 {cand['email']}")
-                            st.write(f"📱 {cand['phone']}")
-                            st.write(f"📍 {cand['location']}")
+                            st.write(f"📧 {row['email']}")
+                            st.write(f"📱 {row['phone']}")
+                            st.write(f"📍 {row['location']}")
                         with dc2:
-                            st.write(f"🕐 {cand['experience_years']:.1f} years")
-                            st.write(f"🔗 {cand['linkedin'] or 'N/A'}")
-                            st.write(f"📁 {cand['source_file']}")
+                            st.write(f"🕐 {row['experience_years']:.1f} years")
+                            st.write(f"🔗 {row['linkedin'] or 'N/A'}")
+                            st.write(f"📁 {row['source_file']}")
                         with dc3:
-                            if isinstance(cand["breakdown"], dict):
-                                for k, v in cand["breakdown"].items():
+                            if isinstance(row["breakdown"], dict):
+                                for k, v in row["breakdown"].items():
                                     st.write(f"**{k}:** {v}")
 
-                        if isinstance(cand["matched_required"], list) and cand["matched_required"]:
-                            st.success(f"✅ Matched: {', '.join(cand['matched_required'])}")
-                        if isinstance(cand["missing_required"], list) and cand["missing_required"]:
-                            st.error(f"❌ Missing: {', '.join(cand['missing_required'])}")
+                        if isinstance(row["matched_required"], list) and row["matched_required"]:
+                            st.success(f"✅ Matched: {', '.join(row['matched_required'])}")
+                        if isinstance(row["missing_required"], list) and row["missing_required"]:
+                            st.error(f"❌ Missing: {', '.join(row['missing_required'])}")
 
-                        if isinstance(cand["agent_consensus"], dict) and cand["agent_consensus"]:
-                            ac = cand["agent_consensus"]
+                        if isinstance(row["agent_consensus"], dict) and row["agent_consensus"]:
+                            ac = row["agent_consensus"]
                             if "consensus_score" in ac:
                                 st.info(
                                     f"🤖 **Agent Consensus:** {ac.get('consensus_score', 'N/A')}/100 — "
@@ -2590,7 +2590,7 @@ elif selected_page == "📈 Analytics":
                 height=300,
                 margin=dict(l=30, r=20, t=20, b=30),
             )
-            st.plotly_chart(fig_grade, use_container_width=True)
+            st.plotly_chart(fig_grade, width="stretch")
         else:
             st.info("No grade data yet.")
 
@@ -2625,7 +2625,7 @@ elif selected_page == "📈 Analytics":
                 yaxis2=dict(title="Avg Score", overlaying="y", side="right"),
                 legend=dict(orientation="h", y=-0.2, font=dict(size=10)),
             )
-            st.plotly_chart(fig_trend, use_container_width=True)
+            st.plotly_chart(fig_trend, width="stretch")
         else:
             st.info("No trend data yet.")
 
@@ -2662,7 +2662,7 @@ elif selected_page == "📈 Analytics":
                     margin=dict(l=10, r=10, t=10, b=10),
                     yaxis=dict(autorange="reversed"),
                 )
-                st.plotly_chart(fig_dem, use_container_width=True)
+                st.plotly_chart(fig_dem, width="stretch")
             else:
                 st.caption("No JD data yet.")
         with sk2:
@@ -2688,7 +2688,7 @@ elif selected_page == "📈 Analytics":
                     margin=dict(l=10, r=10, t=10, b=10),
                     yaxis=dict(autorange="reversed"),
                 )
-                st.plotly_chart(fig_mat, use_container_width=True)
+                st.plotly_chart(fig_mat, width="stretch")
             else:
                 st.caption("No match data yet.")
         with sk3:
@@ -2714,7 +2714,7 @@ elif selected_page == "📈 Analytics":
                     margin=dict(l=10, r=10, t=10, b=10),
                     yaxis=dict(autorange="reversed"),
                 )
-                st.plotly_chart(fig_mis, use_container_width=True)
+                st.plotly_chart(fig_mis, width="stretch")
             else:
                 st.caption("No gap data yet.")
     else:
@@ -2727,8 +2727,8 @@ elif selected_page == "📈 Analytics":
     _current_agent_results = st.session_state.agent_results
     if _current_agent_results:
         # Build per-agent score table across all candidates in current session
-        _agent_score_map = {}  # {agent_name: [scores]}
-        _agent_rec_map = {}  # {agent_name: {rec: count}}
+        _agent_score_map: dict[str, list[float]] = {}  # {agent_name: [scores]}
+        _agent_rec_map: dict[str, dict[str, int]] = {}  # {agent_name: {rec: count}}
         for consensus in _current_agent_results.values():
             if hasattr(consensus, "evaluations"):
                 for ev in consensus.evaluations:
@@ -2763,7 +2763,7 @@ elif selected_page == "📈 Analytics":
                     margin=dict(l=10, r=10, t=10, b=10),
                     yaxis=dict(autorange="reversed"),
                 )
-                st.plotly_chart(fig_ag, use_container_width=True)
+                st.plotly_chart(fig_ag, width="stretch")
             with ag2:
                 st.markdown("**Agent Recommendation Distribution**")
                 _rec_rows = []
@@ -2804,7 +2804,7 @@ elif selected_page == "📈 Analytics":
                         yaxis=dict(autorange="reversed"),
                         legend=dict(orientation="h", y=-0.15, font=dict(size=10)),
                     )
-                    st.plotly_chart(fig_rec, use_container_width=True)
+                    st.plotly_chart(fig_rec, width="stretch")
     else:
         st.info("Run a screening session to see per-agent analytics here.")
 
@@ -2819,20 +2819,20 @@ elif selected_page == "📈 Analytics":
 
     if all_cands:
         cand_rows = []
-        for c in all_cands:
+        for hist in all_cands:
             cand_rows.append(
                 {
-                    "Name": c["name"],
-                    "Score": c["overall_score"],
-                    "Grade": c["grade"],
-                    "Rank": c["rank"],
-                    "Experience": f"{c['experience_years']:.1f}y",
-                    "Email": c["email"],
-                    "JD": c.get("jd_title", ""),
-                    "Date": (c.get("session_date") or c.get("scanned_at", ""))[:16],
+                    "Name": hist["name"],
+                    "Score": hist["overall_score"],
+                    "Grade": hist["grade"],
+                    "Rank": hist["rank"],
+                    "Experience": f"{hist['experience_years']:.1f}y",
+                    "Email": hist["email"],
+                    "JD": hist.get("jd_title", ""),
+                    "Date": (hist.get("session_date") or hist.get("scanned_at", ""))[:16],
                 }
             )
-        st.dataframe(pd.DataFrame(cand_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(cand_rows), width="stretch", hide_index=True)
     else:
         _empty_state("📋", "No Candidate Data", "Run screenings to populate analytics.")
 
@@ -2920,7 +2920,7 @@ elif selected_page == "❓ Interview Prep":
                     json.dumps(export_data, indent=2),
                     file_name=f"interview_{sel_cand.replace(' ', '_')}.json",
                     mime="application/json",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
             with ec2:
@@ -2931,7 +2931,7 @@ elif selected_page == "❓ Interview Prep":
                         docx_bytes,
                         file_name=f"Interview_Questionnaire_{sel_cand.replace(' ', '_')}.docx",
                         mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                        use_container_width=True,
+                        width="stretch",
                         type="primary",
                     )
                 except Exception as e:

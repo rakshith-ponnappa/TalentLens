@@ -206,7 +206,7 @@ def add_candidate(
         (session_id, name, email, source_file, stage.value, score, grade, json.dumps(tags or []), notes),
     )
     conn.commit()
-    cid = cur.lastrowid
+    cid = int(cur.lastrowid or 0)
 
     # Record initial transition
     conn.execute(

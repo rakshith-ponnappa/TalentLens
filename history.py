@@ -139,7 +139,7 @@ def save_session(
                 top.overall_score if top else 0.0,
             ),
         )
-        session_id = cur.lastrowid
+        session_id = int(cur.lastrowid or 0)
 
         for s in scores:
             agent_data = {}
@@ -396,7 +396,7 @@ def get_stats_summary() -> dict:
         pass_rate = round(hire_count / max(cand_count, 1) * 100, 1)
 
         # Top skills demanded (from sessions JD data)
-        skill_demand = {}
+        skill_demand: dict[str, int] = {}
         for row in conn.execute("SELECT jd_data FROM sessions").fetchall():
             try:
                 jd = json.loads(row[0])
@@ -408,7 +408,7 @@ def get_stats_summary() -> dict:
         top_demanded = sorted(skill_demand.items(), key=lambda x: x[1], reverse=True)[:15]
 
         # Top missing skills (from candidates)
-        skill_missing = {}
+        skill_missing: dict[str, int] = {}
         for row in conn.execute("SELECT missing_required FROM candidates").fetchall():
             try:
                 missing = json.loads(row[0])
@@ -420,7 +420,7 @@ def get_stats_summary() -> dict:
         top_missing = sorted(skill_missing.items(), key=lambda x: x[1], reverse=True)[:15]
 
         # Top matched skills
-        skill_matched = {}
+        skill_matched: dict[str, int] = {}
         for row in conn.execute("SELECT matched_required FROM candidates").fetchall():
             try:
                 matched = json.loads(row[0])
@@ -497,7 +497,7 @@ def save_jd(name: str, jd_text: str, jd_data: dict | None = None, tags: list[str
             ),
         )
         conn.commit()
-        return cur.lastrowid
+        return int(cur.lastrowid or 0)
     finally:
         conn.close()
 
@@ -545,24 +545,21 @@ def update_jd(
     """Update an existing saved JD. Only non-None fields are updated."""
     conn = _get_conn()
     try:
-        updates = ["updated_at = datetime('now','localtime')"]
-        params: list = []
-        if name is not None:
-            updates.append("name = ?")
-            params.append(name)
-        if jd_text is not None:
-            updates.append("jd_text = ?")
-            params.append(jd_text)
-        if jd_data is not None:
-            updates.append("jd_data = ?")
-            params.append(json.dumps(jd_data, default=str))
-        if tags is not None:
-            updates.append("tags = ?")
-            params.append(json.dumps(tags))
-        params.append(jd_id)
         conn.execute(
-            f"UPDATE saved_jds SET {', '.join(updates)} WHERE id = ?",  # noqa: S608 - fixed column names, bound values
-            params,
+            """UPDATE saved_jds SET
+                   updated_at = datetime('now','localtime'),
+                   name       = COALESCE(?, name),
+                   jd_text    = COALESCE(?, jd_text),
+                   jd_data    = COALESCE(?, jd_data),
+                   tags       = COALESCE(?, tags)
+               WHERE id = ?""",
+            (
+                name,
+                jd_text,
+                None if jd_data is None else json.dumps(jd_data, default=str),
+                None if tags is None else json.dumps(tags),
+                jd_id,
+            ),
         )
         conn.commit()
         return True

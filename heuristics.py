@@ -347,9 +347,9 @@ def split_jd_sections(text: str) -> tuple[str, str]:
             return text[r_start : pref_m.start()], text[p_start:]
         return text[r_start:], text[p_start : req_m.start()]
 
-    if req_m:
-        return text[req_m.end() :], ""
-    return text, text[pref_m.end() :]
+    if pref_m:
+        return text, text[pref_m.end() :]
+    return (text[req_m.end() :] if req_m else text), ""
 
 
 _TITLE_SKIP = re.compile(
@@ -463,8 +463,8 @@ def extract_location(text: str) -> str:
         r"London|Toronto|Dubai|Singapore)\b",
         re.I,
     )
-    m = cities_re.search(header20)
-    return m.group(0) if m else ""
+    city = cities_re.search(header20)
+    return city.group(0) if city else ""
 
 
 _NAME_BLOCKLIST = re.compile(

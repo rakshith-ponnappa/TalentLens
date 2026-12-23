@@ -226,7 +226,7 @@ def _check_employment_gaps(candidate: CandidateProfile) -> list[RedFlag]:
 
 def _check_job_hopping(candidate: CandidateProfile) -> list[RedFlag]:
     """Detect patterns of very short tenures."""
-    flags = []
+    flags: list[RedFlag] = []
     exps = [e for e in candidate.experience if e.duration_months > 0]
 
     if len(exps) < 3:
@@ -318,7 +318,7 @@ def _check_skill_inconsistencies(
     jd: JDCriteria | None,
 ) -> list[RedFlag]:
     """Detect skills claimed but never evidenced in experience descriptions."""
-    flags = []
+    flags: list[RedFlag] = []
     if not candidate.skills:
         return flags
 
@@ -407,7 +407,7 @@ def _check_timeline_anomalies(candidate: CandidateProfile) -> list[RedFlag]:
             start_j = _parse_date(exps[j].start_date)
             end_j = _parse_date(exps[j].end_date)
 
-            if not all([start_i, end_i, start_j, end_j]):
+            if start_i is None or end_i is None or start_j is None or end_j is None:
                 continue
 
             # Check overlap
@@ -516,7 +516,7 @@ def _check_vague_descriptions(candidate: CandidateProfile) -> list[RedFlag]:
 
 def _check_geographic_inconsistencies(candidate: CandidateProfile) -> list[RedFlag]:
     """Detect location claims that don't match experience."""
-    flags = []
+    flags: list[RedFlag] = []
     # Basic check: if candidate lists a location but companies are all in very different regions
     # This is a lightweight heuristic — not a full geo analysis
     if not candidate.location or not candidate.experience:

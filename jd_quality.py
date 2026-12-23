@@ -199,8 +199,8 @@ def _score_clarity(jd: JDCriteria, text: str, word_count: int) -> QualityDimensi
     # Check for vague requirements
     vague_found = []
     for pattern in _VAGUE_REQUIREMENTS:
-        if re.search(pattern, text, re.IGNORECASE):
-            vague_found.append(re.search(pattern, text, re.IGNORECASE).group())
+        if match := re.search(pattern, text, re.IGNORECASE):
+            vague_found.append(match.group())
 
     if vague_found:
         deduction = min(30, len(vague_found) * 8)
@@ -365,10 +365,9 @@ def _score_inclusivity(text: str, text_lower: str) -> QualityDimension:
     suggestions = []
 
     for pattern, suggestion in _BIASED_TERMS:
-        if re.search(pattern, text_lower):
-            match = re.search(pattern, text_lower).group()
+        if match := re.search(pattern, text_lower):
             score -= 15
-            issues.append(f"Potentially biased: '{match}'")
+            issues.append(f"Potentially biased: '{match.group()}'")
             suggestions.append(suggestion)
 
     # Positive signals (add points back)
@@ -395,7 +394,7 @@ def _score_inclusivity(text: str, text_lower: str) -> QualityDimension:
 def _score_attractiveness(jd: JDCriteria, text: str) -> QualityDimension:
     """Does it sell the role?"""
     score = 30.0  # Start low — must earn points
-    issues = []
+    issues: list[str] = []
     suggestions = []
 
     # Compensation transparency
