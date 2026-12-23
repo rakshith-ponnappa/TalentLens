@@ -9,11 +9,11 @@ Scoring components (configurable weights, default sum = 100):
   5. Certifications          – 10 pts
   6. Semantic similarity     –  5 pts  (sentence-transformers, graceful fallback)
 """
+
 from __future__ import annotations
 
 import re
 from difflib import SequenceMatcher
-from typing import Optional
 
 from config import Config, load_config
 from models import (
@@ -24,15 +24,15 @@ from models import (
     VerificationResults,
 )
 
-
 # --------------------------------------------------------------------------
 # Public API
 # --------------------------------------------------------------------------
 
+
 def score_candidate(
     candidate: CandidateProfile,
     jd: JDCriteria,
-    verification: Optional[VerificationResults] = None,
+    verification: VerificationResults | None = None,
     cfg: Config | None = None,
 ) -> CandidateScore:
     cfg = cfg or load_config()
@@ -44,7 +44,9 @@ def score_candidate(
 
     # --- Preferred skills ------------------------------------------------
     matched_pref, _ = _match_skills(candidate.skills, jd.preferred_skills, candidate.raw_text)
-    pref_score = (len(matched_pref) / max(len(jd.preferred_skills), 1)) * w.preferred_skills if jd.preferred_skills else 0.0
+    pref_score = (
+        (len(matched_pref) / max(len(jd.preferred_skills), 1)) * w.preferred_skills if jd.preferred_skills else 0.0
+    )
 
     # --- Experience years ------------------------------------------------
     exp_score = _score_experience(candidate.total_experience_years, jd, w.experience)
@@ -98,6 +100,7 @@ def rank_candidates(scores: list[CandidateScore]) -> list[CandidateScore]:
 # --------------------------------------------------------------------------
 # Skill matching
 # --------------------------------------------------------------------------
+
 
 def _normalise(skill: str) -> str:
     return re.sub(r"[^a-z0-9+#.]", " ", skill.lower()).strip()
@@ -160,6 +163,7 @@ def _match_skills(
 # Experience scoring
 # --------------------------------------------------------------------------
 
+
 def _score_experience(actual_years: float, jd: JDCriteria, weight: int) -> float:
     min_req = jd.min_experience_years
     max_req = jd.max_experience_years
@@ -185,10 +189,21 @@ def _score_experience(actual_years: float, jd: JDCriteria, weight: int) -> float
 
 _EDU_RANK = {"any": 0, "bachelor": 1, "master": 2, "phd": 3}
 _DEGREE_KEYWORDS = {
-    "phd": 3, "doctorate": 3, "doctor of philosophy": 3,
-    "master": 2, "msc": 2, "mba": 2, "m.s": 2, "m.eng": 2,
-    "bachelor": 1, "bsc": 1, "b.s": 1, "b.eng": 1, "b.tech": 1,
-    "associate": 0, "diploma": 0,
+    "phd": 3,
+    "doctorate": 3,
+    "doctor of philosophy": 3,
+    "master": 2,
+    "msc": 2,
+    "mba": 2,
+    "m.s": 2,
+    "m.eng": 2,
+    "bachelor": 1,
+    "bsc": 1,
+    "b.s": 1,
+    "b.eng": 1,
+    "b.tech": 1,
+    "associate": 0,
+    "diploma": 0,
 }
 
 
@@ -218,6 +233,7 @@ def _score_education(education: list, required_level: str, weight: int) -> float
 # --------------------------------------------------------------------------
 # Certification scoring
 # --------------------------------------------------------------------------
+
 
 def _cert_fuzzy_match(candidate_certs: list[str], target: str) -> bool:
     t = target.lower()
@@ -266,6 +282,7 @@ def _load_embedder():
     _EMBED_LOADED = True
     try:
         from sentence_transformers import SentenceTransformer
+
         _embedder = SentenceTransformer("all-MiniLM-L6-v2")
     except Exception:  # broad catch: covers ImportError + scipy/sklearn compat issues
         _embedder = None
@@ -283,8 +300,8 @@ def _semantic_score(resume_text: str, jd_text: str, weight: int) -> float:
     _load_embedder()
     if _embedder is not None:
         try:
-            import numpy as np
             from sklearn.metrics.pairwise import cosine_similarity
+
             r_emb = _embedder.encode([resume_text[:2000]], convert_to_numpy=True)
             j_emb = _embedder.encode([jd_text[:2000]], convert_to_numpy=True)
             sbert_sim = float(cosine_similarity(r_emb, j_emb)[0][0])
@@ -355,18 +372,19 @@ def _tfidf_similarity(text_a: str, text_b: str) -> float:
 # Skill gap analysis
 # --------------------------------------------------------------------------
 
+
 def compute_skill_gap(
     candidate_skills: list[str],
     resume_text: str,
-    jd: "JDCriteria",
+    jd: JDCriteria,
 ) -> dict:
     """Detailed skill gap analysis for a candidate against a JD."""
     matched_req, missing_req = _match_skills(candidate_skills, jd.required_skills, resume_text)
     matched_pref, missing_pref = _match_skills(candidate_skills, jd.preferred_skills, resume_text)
 
     # Categorise gaps by severity
-    critical_gaps = missing_req[:5]      # required skills not found
-    nice_to_have = missing_pref[:5]      # preferred skills not found
+    critical_gaps = missing_req[:5]  # required skills not found
+    nice_to_have = missing_pref[:5]  # preferred skills not found
 
     # Extra skills not in JD (candidate's bonus)
     jd_all_lower = {s.lower() for s in jd.required_skills + jd.preferred_skills}
@@ -391,11 +409,18 @@ def compute_skill_gap(
 # Grade helper
 # --------------------------------------------------------------------------
 
+
 def _grade(score: float) -> str:
-    if score >= 90: return "A+"
-    if score >= 80: return "A"
-    if score >= 70: return "B+"
-    if score >= 60: return "B"
-    if score >= 50: return "C"
-    if score >= 40: return "D"
+    if score >= 90:
+        return "A+"
+    if score >= 80:
+        return "A"
+    if score >= 70:
+        return "B+"
+    if score >= 60:
+        return "B"
+    if score >= 50:
+        return "C"
+    if score >= 40:
+        return "D"
     return "F"

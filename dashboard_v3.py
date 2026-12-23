@@ -13,50 +13,58 @@ Pages:
 
 Run:  streamlit run dashboard_v3.py
 """
+
 from __future__ import annotations
 
 import json
 import pickle
 import sys
-import time
-from datetime import datetime, date
+from datetime import datetime
 from pathlib import Path
 
-import streamlit as st
-import plotly.graph_objects as go
-import plotly.express as px
 import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
 
 # Ensure local imports work
 sys.path.insert(0, str(Path(__file__).parent))
 
+from agents import AGENT_CATALOGUE, ConsensusResult, evaluate_candidate
 from config import load_config
+from history import (
+    delete_jd,
+    get_all_candidates,
+    get_all_jds,
+    get_all_sessions,
+    get_candidate_history,
+    get_candidates_for_session,
+    get_jd,
+    get_sessions_by_month,
+    get_sessions_by_year,
+    get_stats_summary,
+    increment_jd_use_count,
+    save_jd,
+    save_session,
+    update_jd,
+)
 from jd_analyzer import analyze_jd
 from resume_parser import parse_resume
-from scorer import score_candidate, rank_candidates, compute_skill_gap
+from scorer import compute_skill_gap, rank_candidates, score_candidate
 from verifier import run_verification
-from agents import evaluate_candidate, ConsensusResult, AGENT_CATALOGUE
-from history import (
-    save_session, get_all_sessions, get_candidates_for_session,
-    get_all_candidates, get_stats_summary, get_candidate_history,
-    get_sessions_by_month, get_sessions_by_year,
-    save_jd, get_all_jds, get_jd, update_jd, delete_jd, increment_jd_use_count,
-)
 
 
 def _cand_key(cand) -> str:
     """Unique key for a candidate — use source_file (unique per upload), fallback to name."""
-    if hasattr(cand, 'source_file') and cand.source_file:
+    if hasattr(cand, "source_file") and cand.source_file:
         return cand.source_file
-    if hasattr(cand, 'candidate'):
+    if hasattr(cand, "candidate"):
         # CandidateScore wrapper
         c = cand.candidate
         return c.source_file if c.source_file else c.name
     return str(cand)
-from interview_gen import generate_questionnaire, export_questionnaire_docx
-from models import CandidateScore, JDCriteria
-from heuristics import extract_skills, extract_experience_range, extract_education_level, \
-    extract_role_level, extract_jd_title, infer_industry
+
+
+from interview_gen import export_questionnaire_docx, generate_questionnaire
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -71,7 +79,8 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 # Custom CSS — premium futuristic theme with aurora effects
 # ---------------------------------------------------------------------------
-st.markdown("""
+st.markdown(
+    """
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap');
 
@@ -451,7 +460,9 @@ st.markdown("""
     #MainMenu, footer, header { visibility: hidden; }
     footer:after { visibility: visible; content: ''; }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -471,9 +482,9 @@ _DEFAULTS = {
     "current_page": "Welcome",
     "pipeline_stage": None,
     # ── New: Upload persistence ──
-    "uploaded_resume_data": {},       # {filename: bytes}
-    "uploaded_jd_source_text": "",    # JD text that was screened
-    "uploaded_jd_name": "",           # JD name/label
+    "uploaded_resume_data": {},  # {filename: bytes}
+    "uploaded_jd_source_text": "",  # JD text that was screened
+    "uploaded_jd_name": "",  # JD name/label
     # ── New: Pipeline state ──
     "pipeline_completed": False,
     "pipeline_timestamp": None,
@@ -493,10 +504,18 @@ for key, default in _DEFAULTS.items():
 # Disk persistence — survives browser refresh + server restart
 # ---------------------------------------------------------------------------
 _PERSIST_KEYS = [
-    "jd_criteria", "scores", "agent_results", "questionnaires",
-    "jd_text", "last_session_id", "selected_jd_id",
-    "uploaded_jd_source_text", "uploaded_jd_name",
-    "pipeline_completed", "pipeline_timestamp", "pipeline_candidate_count",
+    "jd_criteria",
+    "scores",
+    "agent_results",
+    "questionnaires",
+    "jd_text",
+    "last_session_id",
+    "selected_jd_id",
+    "uploaded_jd_source_text",
+    "uploaded_jd_name",
+    "pipeline_completed",
+    "pipeline_timestamp",
+    "pipeline_candidate_count",
     "uploaded_resume_data",
 ]
 
@@ -584,13 +603,19 @@ def _cache_resume_uploads(resume_files):
 
 
 def _grade_color(grade: str) -> str:
-    return {"A+": "#34d399", "A": "#34d399", "B+": "#60a5fa", "B": "#60a5fa",
-            "C": "#fbbf24", "D": "#fb923c", "F": "#f87171"}.get(grade, "#94a3b8")
+    return {
+        "A+": "#34d399",
+        "A": "#34d399",
+        "B+": "#60a5fa",
+        "B": "#60a5fa",
+        "C": "#fbbf24",
+        "D": "#fb923c",
+        "F": "#f87171",
+    }.get(grade, "#94a3b8")
 
 
 def _grade_css(grade: str) -> str:
-    return {"A+": "a-plus", "A": "a", "B+": "b-plus", "B": "b",
-            "C": "c", "D": "d", "F": "f"}.get(grade, "")
+    return {"A+": "a-plus", "A": "a", "B+": "b-plus", "B": "b", "C": "c", "D": "d", "F": "f"}.get(grade, "")
 
 
 def _score_ring(score: float, label: str = "", size: int = 110) -> str:
@@ -599,8 +624,19 @@ def _score_ring(score: float, label: str = "", size: int = 110) -> str:
     circumference = 283  # 2*pi*45
     offset = circumference - (pct / 100 * circumference)
     color = _grade_color(
-        "A+" if pct >= 90 else "A" if pct >= 80 else "B+" if pct >= 70
-        else "B" if pct >= 60 else "C" if pct >= 50 else "D" if pct >= 40 else "F"
+        "A+"
+        if pct >= 90
+        else "A"
+        if pct >= 80
+        else "B+"
+        if pct >= 70
+        else "B"
+        if pct >= 60
+        else "C"
+        if pct >= 50
+        else "D"
+        if pct >= 40
+        else "F"
     )
     label_html = f'<div class="ring-label">{label}</div>' if label else ""
     return f"""
@@ -612,16 +648,19 @@ def _score_ring(score: float, label: str = "", size: int = 110) -> str:
                     stroke-dashoffset="{offset}"
                     style="filter:drop-shadow(0 0 6px {color}40);"/>
         </svg>
-        <div class="ring-value" style="font-size:{size*0.016}rem;">{pct:.0f}</div>
+        <div class="ring-value" style="font-size:{size * 0.016}rem;">{pct:.0f}</div>
         {label_html}
     </div>
     """
 
 
 def _rec_color(rec: str) -> str:
-    if "Strong" in rec: return "#10b981"
-    if rec == "Hire": return "#3b82f6"
-    if "Lean" in rec: return "#f59e0b"
+    if "Strong" in rec:
+        return "#10b981"
+    if rec == "Hire":
+        return "#3b82f6"
+    if "Lean" in rec:
+        return "#f59e0b"
     return "#ef4444"
 
 
@@ -658,13 +697,16 @@ _AGENT_COLORS = {
 
 def _hero(title: str, subtitle: str, badge: str = ""):
     badge_html = f'<div class="badge">{badge}</div>' if badge else ""
-    st.markdown(f"""
+    st.markdown(
+        f"""
     <div class="hero">
         <h1>{title}</h1>
         <p class="subtitle">{subtitle}</p>
         {badge_html}
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
 
 def _glass_metric(value, label, sublabel=""):
@@ -673,20 +715,31 @@ def _glass_metric(value, label, sublabel=""):
 
 
 def _empty_state(icon: str, title: str, desc: str):
-    st.markdown(f"""
+    st.markdown(
+        f"""
     <div class="empty-state">
         <div class="icon">{icon}</div>
         <h3>{title}</h3>
         <p>{desc}</p>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
 
 # ---------------------------------------------------------------------------
 # Navigation
 # ---------------------------------------------------------------------------
-PAGES = ["🏠 Welcome", "📄 JD Management", "🔍 Screening", "📊 Results",
-         "🤖 Agent Panel", "📅 History", "📈 Analytics", "❓ Interview Prep"]
+PAGES = [
+    "🏠 Welcome",
+    "📄 JD Management",
+    "🔍 Screening",
+    "📊 Results",
+    "🤖 Agent Panel",
+    "📅 History",
+    "📈 Analytics",
+    "❓ Interview Prep",
+]
 
 # Handle auto-navigation (e.g., after pipeline completion)
 _nav_target = st.session_state.get("auto_navigate_to")
@@ -696,7 +749,8 @@ if _nav_target and _nav_target in PAGES:
     st.session_state.auto_navigate_to = None
 
 with st.sidebar:
-    st.markdown("""
+    st.markdown(
+        """
     <div style="text-align:center; padding: 1.5rem 0 1rem 0;">
         <div style="font-size:2.8rem; margin-bottom:0.4rem; filter:drop-shadow(0 0 8px rgba(56,189,248,0.3));">🔍</div>
         <div style="font-size:1.4rem; font-weight:900; letter-spacing:-0.03em;
@@ -717,7 +771,9 @@ with st.sidebar:
             </span>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
     st.markdown("---")
     selected_page = st.radio("Navigate", PAGES, index=_default_page_idx, label_visibility="collapsed")
     st.markdown("---")
@@ -730,15 +786,18 @@ with st.sidebar:
     if scores:
         _ts = st.session_state.get("pipeline_timestamp", "")
         _ts_label = f" · {_ts}" if _ts else ""
-        st.markdown(f"""
+        st.markdown(
+            f"""
         <div class="pipeline-status">
             <div style="font-size:0.72rem; color:#475569; font-weight:600; letter-spacing:0.05em;
                         text-transform:uppercase; margin-bottom:0.5rem;">Active Session{_ts_label}</div>
             <div class="step done"><span class="icon">✅</span><span class="text">{len(scores)} candidates scored</span></div>
-            <div class="step {'done' if agent_results else ''}"><span class="icon">{'✅' if agent_results else '⬜'}</span><span class="text">{len(agent_results)} agent evals</span></div>
-            <div class="step {'done' if questionnaires else ''}"><span class="icon">{'✅' if questionnaires else '⬜'}</span><span class="text">{len(questionnaires)} questionnaires</span></div>
+            <div class="step {"done" if agent_results else ""}"><span class="icon">{"✅" if agent_results else "⬜"}</span><span class="text">{len(agent_results)} agent evals</span></div>
+            <div class="step {"done" if questionnaires else ""}"><span class="icon">{"✅" if questionnaires else "⬜"}</span><span class="text">{len(questionnaires)} questionnaires</span></div>
         </div>
-        """, unsafe_allow_html=True)
+        """,
+            unsafe_allow_html=True,
+        )
 
         # Clear session button
         if st.button("🗑️ Clear Current Session", use_container_width=True):
@@ -758,7 +817,8 @@ with st.sidebar:
         st.caption("📊 No history yet")
 
     st.markdown("---")
-    st.markdown("""
+    st.markdown(
+        """
     <div style="text-align:center; padding:0.8rem 0;">
         <div style="color:#1e293b; font-size:0.62rem; font-weight:700; letter-spacing:0.08em;">
             TALENTLENS PRO v3.0
@@ -767,16 +827,20 @@ with st.sidebar:
             11 Agents · Heuristic Mode · Enterprise
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
 
 # =====================================================================
 # PAGE: WELCOME
 # =====================================================================
 if selected_page == "🏠 Welcome":
-    _hero("🔍 TalentLens",
-          "See beyond the resume — Multi-Agent Evaluation · Skills Matching · Verification · Interview Prep",
-          "11 SPECIALIST AGENTS")
+    _hero(
+        "🔍 TalentLens",
+        "See beyond the resume — Multi-Agent Evaluation · Skills Matching · Verification · Interview Prep",
+        "11 SPECIALIST AGENTS",
+    )
 
     # Session recovery banner
     if _had_saved_session and st.session_state.pipeline_completed:
@@ -787,8 +851,14 @@ if selected_page == "🏠 Welcome":
     try:
         stats = get_stats_summary()
     except Exception:
-        stats = {"total_sessions": 0, "total_candidates": 0, "avg_score": 0,
-                 "top_candidate": None, "grade_distribution": {}, "monthly_trend": []}
+        stats = {
+            "total_sessions": 0,
+            "total_candidates": 0,
+            "avg_score": 0,
+            "top_candidate": None,
+            "grade_distribution": {},
+            "monthly_trend": [],
+        }
 
     try:
         jd_count = len(get_all_jds())
@@ -796,13 +866,14 @@ if selected_page == "🏠 Welcome":
         jd_count = 0
 
     # Premium stat boxes with glow
-    st.markdown(f"""
+    st.markdown(
+        f"""
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin:1.5rem 0 2.5rem 0;">
         <div class="glass-card" style="text-align:center;padding:1.4rem 0.8rem;">
             <div style="font-size:2.2rem;font-weight:900;background:linear-gradient(135deg,#38bdf8,#818cf8);
                         -webkit-background-clip:text;-webkit-text-fill-color:transparent;
                         background-size:200% auto;animation:shimmer 3s linear infinite;">
-                {stats['total_sessions']}</div>
+                {stats["total_sessions"]}</div>
             <div class="label">Sessions</div>
             <div class="sublabel">screening runs</div>
         </div>
@@ -810,7 +881,7 @@ if selected_page == "🏠 Welcome":
             <div style="font-size:2.2rem;font-weight:900;background:linear-gradient(135deg,#34d399,#38bdf8);
                         -webkit-background-clip:text;-webkit-text-fill-color:transparent;
                         background-size:200% auto;animation:shimmer 3s linear infinite;">
-                {stats['total_candidates']}</div>
+                {stats["total_candidates"]}</div>
             <div class="label">Candidates</div>
             <div class="sublabel">resumes analyzed</div>
         </div>
@@ -818,7 +889,7 @@ if selected_page == "🏠 Welcome":
             <div style="font-size:2.2rem;font-weight:900;background:linear-gradient(135deg,#c084fc,#f472b6);
                         -webkit-background-clip:text;-webkit-text-fill-color:transparent;
                         background-size:200% auto;animation:shimmer 3s linear infinite;">
-                {stats['avg_score']:.1f}</div>
+                {stats["avg_score"]:.1f}</div>
             <div class="label">Avg Score</div>
             <div class="sublabel">out of 100</div>
         </div>
@@ -831,20 +902,47 @@ if selected_page == "🏠 Welcome":
             <div class="sublabel">job descriptions</div>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
     # How it works — premium feature cards with numbered steps
     st.markdown('<div class="sec-header">🚀 How It Works</div>', unsafe_allow_html=True)
     w1, w2, w3, w4 = st.columns(4)
     features = [
-        ("01", "📄", "Manage JDs", "Create, save & manage job descriptions. AI builder generates from scratch.", "#38bdf8"),
-        ("02", "📤", "Upload Resumes", "Drag & drop PDF or DOCX. Batch uploads with caching across sessions.", "#818cf8"),
-        ("03", "🤖", "AI Screening", "11 specialist agents evaluate each candidate with skills matching & scoring.", "#34d399"),
-        ("04", "📝", "Interview Prep", "Auto-generate targeted questionnaires. Export as DOCX for panel interviews.", "#fbbf24"),
+        (
+            "01",
+            "📄",
+            "Manage JDs",
+            "Create, save & manage job descriptions. AI builder generates from scratch.",
+            "#38bdf8",
+        ),
+        (
+            "02",
+            "📤",
+            "Upload Resumes",
+            "Drag & drop PDF or DOCX. Batch uploads with caching across sessions.",
+            "#818cf8",
+        ),
+        (
+            "03",
+            "🤖",
+            "AI Screening",
+            "11 specialist agents evaluate each candidate with skills matching & scoring.",
+            "#34d399",
+        ),
+        (
+            "04",
+            "📝",
+            "Interview Prep",
+            "Auto-generate targeted questionnaires. Export as DOCX for panel interviews.",
+            "#fbbf24",
+        ),
     ]
     for col, (num, icon, title, desc, color) in zip([w1, w2, w3, w4], features):
         with col:
-            st.markdown(f"""
+            st.markdown(
+                f"""
             <div class="feature-card" style="position:relative;overflow:hidden;">
                 <div style="position:absolute;top:-8px;right:-4px;font-size:3.5rem;font-weight:900;
                             opacity:0.06;font-family:'JetBrains Mono',monospace;line-height:1;">{num}</div>
@@ -852,12 +950,15 @@ if selected_page == "🏠 Welcome":
                 <h4 style="color:{color};font-size:0.95rem;font-weight:800;margin-bottom:0.5rem;">{title}</h4>
                 <p style="color:#94a3b8;font-size:0.78rem;line-height:1.5;">{desc}</p>
             </div>
-            """, unsafe_allow_html=True)
+            """,
+                unsafe_allow_html=True,
+            )
 
     st.markdown("")
 
     # Pipeline Architecture — visual flow
-    st.markdown(f"""
+    st.markdown(
+        """
     <div style="margin:1rem 0 2rem 0;padding:1.2rem 1.5rem;border-radius:14px;
                 background:linear-gradient(135deg, rgba(56,189,248,0.04), rgba(129,140,248,0.04));
                 border:1px solid rgba(56,189,248,0.08);">
@@ -881,7 +982,9 @@ if selected_page == "🏠 Welcome":
                           font-size:0.72rem;font-weight:700;">Consensus & Ranking</span>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
     # Agent panel overview — premium tiles with group headers
     st.markdown('<div class="sec-header purple">🤖 11 Specialist Agents</div>', unsafe_allow_html=True)
@@ -911,13 +1014,16 @@ if selected_page == "🏠 Welcome":
         cols = st.columns(len(agents_info))
         for col, (icon, name, desc, weight, color) in zip(cols, agents_info):
             with col:
-                st.markdown(f"""
+                st.markdown(
+                    f"""
                 <div class="agent-tile {color}">
                     <div class="aname">{icon} {name}</div>
                     <div class="adesc">{desc}</div>
                     <span class="aweight">{weight}</span>
                 </div>
-                """, unsafe_allow_html=True)
+                """,
+                    unsafe_allow_html=True,
+                )
 
     st.markdown("")
 
@@ -938,7 +1044,8 @@ if selected_page == "🏠 Welcome":
             st.rerun()
 
     # Tech stack footer
-    st.markdown("""
+    st.markdown(
+        """
     <div style="margin-top:2.5rem;padding:1.2rem;border-radius:12px;text-align:center;
                 background:linear-gradient(135deg, rgba(15,23,42,0.03), rgba(30,41,59,0.02));
                 border:1px solid rgba(148,163,184,0.08);">
@@ -949,20 +1056,18 @@ if selected_page == "🏠 Welcome":
             Heuristic Fallback · SQLite · Streamlit · Plotly
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
 
 # =====================================================================
 # PAGE: JD MANAGEMENT
 # =====================================================================
 elif selected_page == "📄 JD Management":
-    _hero("📄 Job Description Management",
-          "Create, save, edit, and manage job descriptions",
-          "AI-ASSISTED BUILDER")
+    _hero("📄 Job Description Management", "Create, save, edit, and manage job descriptions", "AI-ASSISTED BUILDER")
 
-    jd_tab_create, jd_tab_saved, jd_tab_ai = st.tabs([
-        "✏️ Create / Upload", "📚 Saved JDs", "🤖 AI Builder"
-    ])
+    jd_tab_create, jd_tab_saved, jd_tab_ai = st.tabs(["✏️ Create / Upload", "📚 Saved JDs", "🤖 AI Builder"])
 
     # --- Create / Upload ---
     with jd_tab_create:
@@ -978,18 +1083,20 @@ elif selected_page == "📄 JD Management":
 
         jd_text_input = ""
         if create_method == "Paste/Type Text":
-            jd_text_input = st.text_area("Job Description Text:", height=300,
-                                          placeholder="Paste or type the full job description here...")
+            jd_text_input = st.text_area(
+                "Job Description Text:", height=300, placeholder="Paste or type the full job description here..."
+            )
         else:
-            jd_upload = st.file_uploader("Upload JD File", type=["pdf", "docx", "doc", "txt"],
-                                          key="jd_mgmt_upload")
+            jd_upload = st.file_uploader("Upload JD File", type=["pdf", "docx", "doc", "txt"], key="jd_mgmt_upload")
             if jd_upload:
                 p = _save_upload(jd_upload)
                 try:
                     from jd_analyzer import _extract_text
+
                     jd_text_input = _extract_text(p)
-                    st.text_area("Extracted Text:", value=jd_text_input, height=200,
-                                 key="jd_extracted_preview", disabled=True)
+                    st.text_area(
+                        "Extracted Text:", value=jd_text_input, height=200, key="jd_extracted_preview", disabled=True
+                    )
                 except Exception as e:
                     st.error(f"Failed to extract text: {e}")
 
@@ -1006,6 +1113,7 @@ elif selected_page == "📄 JD Management":
                         cfg = load_config()
                         jd_criteria = analyze_jd(jd_text_input, cfg)
                         from history import _safe_asdict
+
                         jd_data = _safe_asdict(jd_criteria)
                     except Exception:
                         jd_data = {}
@@ -1021,7 +1129,9 @@ elif selected_page == "📄 JD Management":
                         preview_jd = analyze_jd(jd_text_input, cfg)
                         st.write(f"**Title:** {preview_jd.title}")
                         st.write(f"**Level:** {preview_jd.role_level} | **Industry:** {preview_jd.industry}")
-                        st.write(f"**Min Exp:** {preview_jd.min_experience_years}y | **Education:** {preview_jd.education_level}")
+                        st.write(
+                            f"**Min Exp:** {preview_jd.min_experience_years}y | **Education:** {preview_jd.education_level}"
+                        )
                         st.write(f"**Required:** {', '.join(preview_jd.required_skills[:8])}")
                         st.write(f"**Preferred:** {', '.join(preview_jd.preferred_skills[:8])}")
                     except Exception as e:
@@ -1045,19 +1155,21 @@ elif selected_page == "📄 JD Management":
             for jd_item in saved_jds:
                 tags = jd_item.get("tags", [])
                 tag_str = ", ".join(tags) if isinstance(tags, list) else str(tags)
-                jd_rows.append({
-                    "ID": jd_item["id"],
-                    "Name": jd_item["name"],
-                    "Created": jd_item["created_at"][:16],
-                    "Tags": tag_str,
-                    "Used": jd_item.get("use_count", 0),
-                })
+                jd_rows.append(
+                    {
+                        "ID": jd_item["id"],
+                        "Name": jd_item["name"],
+                        "Created": jd_item["created_at"][:16],
+                        "Tags": tag_str,
+                        "Used": jd_item.get("use_count", 0),
+                    }
+                )
             st.dataframe(pd.DataFrame(jd_rows), use_container_width=True, hide_index=True)
 
             selected_jd_id = st.selectbox(
                 "Select JD to view/edit:",
                 options=[j["id"] for j in saved_jds],
-                format_func=lambda x: f"{x} — {next((j['name'] for j in saved_jds if j['id']==x), '')}",
+                format_func=lambda x: f"{x} — {next((j['name'] for j in saved_jds if j['id'] == x), '')}",
                 key="jd_detail_select",
             )
 
@@ -1070,8 +1182,9 @@ elif selected_page == "📄 JD Management":
                     new_name = st.text_input("Name:", value=jd_detail["name"], key="edit_jd_name")
                     new_text = st.text_area("JD Text:", value=jd_detail["jd_text"], height=200, key="edit_jd_text")
                     tags_val = jd_detail.get("tags", [])
-                    new_tags_str = st.text_input("Tags:", value=", ".join(tags_val) if isinstance(tags_val, list) else "",
-                                                  key="edit_jd_tags")
+                    new_tags_str = st.text_input(
+                        "Tags:", value=", ".join(tags_val) if isinstance(tags_val, list) else "", key="edit_jd_tags"
+                    )
 
                     ec1, ec2, ec3 = st.columns(3)
                     with ec1:
@@ -1119,8 +1232,7 @@ elif selected_page == "📄 JD Management":
         ai_must_skills = st.text_input("Must-Have Skills", placeholder="e.g. AWS, Terraform, Kubernetes, Python")
         ai_nice_skills = st.text_input("Nice-to-Have Skills", placeholder="e.g. GCP, Ansible, Prometheus")
         ai_certs = st.text_input("Preferred Certifications", placeholder="e.g. AWS SAA, CKA")
-        ai_extra = st.text_area("Additional Notes", height=80,
-                                 placeholder="e.g. On-call rotation required...")
+        ai_extra = st.text_area("Additional Notes", height=80, placeholder="e.g. On-call rotation required...")
 
         if st.button("🪄 Generate JD", type="primary", use_container_width=True):
             if not ai_title.strip():
@@ -1131,20 +1243,25 @@ elif selected_page == "📄 JD Management":
                 certs = [s.strip() for s in ai_certs.split(",") if s.strip()]
 
                 jd_parts = [
-                    f"# {ai_title}", "",
+                    f"# {ai_title}",
+                    "",
                     f"**Location:** {ai_location or 'Not specified'}",
                     f"**Department:** {ai_team or 'Engineering'}",
                     f"**Level:** {ai_level}",
-                    f"**Industry:** {ai_industry or 'Technology'}", "",
-                    f"## About the Role",
+                    f"**Industry:** {ai_industry or 'Technology'}",
+                    "",
+                    "## About the Role",
                     f"We are seeking a {ai_level} {ai_title} to join our {ai_team or 'engineering'} team. "
-                    f"This role requires {ai_exp_min}{'–' + str(ai_exp_max) if ai_exp_max > ai_exp_min else '+'} years of experience.", "",
-                    "## Requirements", "", "### Required Skills",
+                    f"This role requires {ai_exp_min}{'–' + str(ai_exp_max) if ai_exp_max > ai_exp_min else '+'} years of experience.",
+                    "",
+                    "## Requirements",
+                    "",
+                    "### Required Skills",
                 ]
-                for sk in (must or [f"Relevant skills for {ai_title} role"]):
+                for sk in must or [f"Relevant skills for {ai_title} role"]:
                     jd_parts.append(f"- {sk}")
                 jd_parts.extend(["", "### Preferred Skills"])
-                for sk in (nice or ["Additional complementary skills"]):
+                for sk in nice or ["Additional complementary skills"]:
                     jd_parts.append(f"- {sk}")
                 jd_parts.extend(["", "### Experience", f"- Minimum {ai_exp_min} years of relevant experience"])
                 if ai_exp_max > ai_exp_min:
@@ -1154,12 +1271,16 @@ elif selected_page == "📄 JD Management":
                     jd_parts.extend(["", "### Certifications (Preferred)"])
                     for c in certs:
                         jd_parts.append(f"- {c}")
-                jd_parts.extend(["", "### Responsibilities",
-                    f"- Design, implement, and maintain solutions aligned with the role",
-                    f"- Collaborate with cross-functional teams",
-                    f"- Mentor junior team members",
-                    f"- Participate in planning and continuous improvement",
-                ])
+                jd_parts.extend(
+                    [
+                        "",
+                        "### Responsibilities",
+                        "- Design, implement, and maintain solutions aligned with the role",
+                        "- Collaborate with cross-functional teams",
+                        "- Mentor junior team members",
+                        "- Participate in planning and continuous improvement",
+                    ]
+                )
                 if ai_extra.strip():
                     jd_parts.extend(["", "### Additional Requirements", ai_extra.strip()])
 
@@ -1175,6 +1296,7 @@ elif selected_page == "📄 JD Management":
                         cfg = load_config()
                         jd_criteria = analyze_jd(generated_jd, cfg)
                         from history import _safe_asdict
+
                         jd_data = _safe_asdict(jd_criteria)
                     except Exception:
                         jd_data = {}
@@ -1186,12 +1308,11 @@ elif selected_page == "📄 JD Management":
 # PAGE: SCREENING
 # =====================================================================
 elif selected_page == "🔍 Screening":
-    _hero("🔍 Candidate Screening",
-          "Select a JD · Upload Resumes · Run the full screening pipeline",
-          "STEP-BY-STEP")
+    _hero("🔍 Candidate Screening", "Select a JD · Upload Resumes · Run the full screening pipeline", "STEP-BY-STEP")
 
     # Step indicators — premium animated
-    st.markdown("""
+    st.markdown(
+        """
     <div style="display:flex;justify-content:center;align-items:center;gap:0;margin:0.5rem 0 2rem 0;">
         <div style="display:flex;flex-direction:column;align-items:center;gap:0.3rem;">
             <div style="width:2.4rem;height:2.4rem;border-radius:50%;display:flex;align-items:center;justify-content:center;
@@ -1224,7 +1345,9 @@ elif selected_page == "🔍 Screening":
             <span style="font-size:0.68rem;font-weight:600;color:#94a3b8;">Screen</span>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
     # Step 1: Select JD
     st.markdown('<div class="sec-header">📄 Step 1 — Select Job Description</div>', unsafe_allow_html=True)
@@ -1263,8 +1386,9 @@ elif selected_page == "🔍 Screening":
                     st.text(jd_text_for_screen[:1000] + ("…" if len(jd_text_for_screen) > 1000 else ""))
 
     elif jd_source_method == "Upload New JD":
-        jd_file = st.file_uploader("Upload JD (PDF/DOCX/TXT)", type=["pdf", "docx", "doc", "txt"],
-                                    key="screen_jd_upload")
+        jd_file = st.file_uploader(
+            "Upload JD (PDF/DOCX/TXT)", type=["pdf", "docx", "doc", "txt"], key="screen_jd_upload"
+        )
         if jd_file:
             jd_source = str(_save_upload(jd_file))
 
@@ -1273,8 +1397,12 @@ elif selected_page == "🔍 Screening":
 
     # Step 2: Upload Resumes
     st.markdown('<div class="sec-header green">📤 Step 2 — Upload Resumes</div>', unsafe_allow_html=True)
-    resume_files = st.file_uploader("Upload candidate resumes (multiple)", type=["pdf", "docx", "doc", "txt"],
-                                     accept_multiple_files=True, key="screen_resume_upload")
+    resume_files = st.file_uploader(
+        "Upload candidate resumes (multiple)",
+        type=["pdf", "docx", "doc", "txt"],
+        accept_multiple_files=True,
+        key="screen_resume_upload",
+    )
 
     # Cache uploaded files to session_state for persistence across page navigation
     if resume_files:
@@ -1313,7 +1441,8 @@ elif selected_page == "🔍 Screening":
         agent_preset = st.radio(
             "Agent preset:",
             ["All 11 Agents", "Technical Only", "Cloud & AWS Only", "People Only", "Custom"],
-            horizontal=True, key="agent_preset",
+            horizontal=True,
+            key="agent_preset",
         )
 
         if agent_preset == "All 11 Agents":
@@ -1338,7 +1467,9 @@ elif selected_page == "🔍 Screening":
         if selected_agent_names:
             _sel_catalogue = [a for a in AGENT_CATALOGUE if a["name"] in selected_agent_names]
             _total_w = sum(a["weight"] for a in _sel_catalogue)
-            st.caption(f"✅ {len(selected_agent_names)} agent(s) selected · raw weight sum: {_total_w:.0%} (will be renormalised to 100%)")
+            st.caption(
+                f"✅ {len(selected_agent_names)} agent(s) selected · raw weight sum: {_total_w:.0%} (will be renormalised to 100%)"
+            )
 
     # Step 4: Run
     st.markdown('<div class="sec-header yellow">🚀 Step 4 — Run Screening</div>', unsafe_allow_html=True)
@@ -1447,13 +1578,13 @@ elif selected_page == "🔍 Screening":
         # Stage 5: Agent evaluation
         agent_results = {}
         if run_agents:
-            pipeline_status.markdown(f"🔄 **Stage 5/5** — Running 11-agent evaluation…")
+            pipeline_status.markdown("🔄 **Stage 5/5** — Running 11-agent evaluation…")
             progress = st.progress(0, text="Agent evaluation…")
             for i, s in enumerate(ranked):
                 try:
                     agent_results[_cand_key(s)] = evaluate_candidate(
-                        s.candidate, jd, s, s.verification,
-                        selected_agents=selected_agent_names)
+                        s.candidate, jd, s, s.verification, selected_agents=selected_agent_names
+                    )
                 except Exception as e:
                     st.warning(f"⚠️ Agent eval failed for {s.candidate.name}: {e}")
                 progress.progress((i + 1) / len(ranked), text=f"✅ {s.candidate.name}")
@@ -1484,7 +1615,9 @@ elif selected_page == "🔍 Screening":
         _save_state_to_disk()
 
         pipeline_status.empty()
-        st.success(f"✅ **Pipeline complete!** Screened {len(ranked)} candidates · {len(agent_results)} agent evals · {len(questionnaires)} questionnaires generated")
+        st.success(
+            f"✅ **Pipeline complete!** Screened {len(ranked)} candidates · {len(agent_results)} agent evals · {len(questionnaires)} questionnaires generated"
+        )
 
         # Auto-navigate to Results on next rerun
         st.session_state.auto_navigate_to = "📊 Results"
@@ -1495,24 +1628,32 @@ elif selected_page == "🔍 Screening":
 # PAGE: RESULTS
 # =====================================================================
 elif selected_page == "📊 Results":
-    _hero("📊 Screening Results",
-          "Candidate rankings · Score breakdowns · Verification status · Side-by-side comparison",
-          "AI-POWERED ANALYSIS")
+    _hero(
+        "📊 Screening Results",
+        "Candidate rankings · Score breakdowns · Verification status · Side-by-side comparison",
+        "AI-POWERED ANALYSIS",
+    )
 
     jd = st.session_state.jd_criteria
     scores = st.session_state.scores
     agent_results = st.session_state.agent_results
 
     if not scores:
-        _empty_state("📊", "No Results Yet", "Go to the Screening page and run a screening session to see results here.")
+        _empty_state(
+            "📊", "No Results Yet", "Go to the Screening page and run a screening session to see results here."
+        )
     else:
         # JD summary row
         if jd:
             jc1, jc2, jc3, jc4 = st.columns(4)
             with jc1:
-                st.markdown(_glass_metric(len(jd.required_skills), "Required Skills", jd.title[:30]), unsafe_allow_html=True)
+                st.markdown(
+                    _glass_metric(len(jd.required_skills), "Required Skills", jd.title[:30]), unsafe_allow_html=True
+                )
             with jc2:
-                st.markdown(_glass_metric(f"{jd.min_experience_years:.0f}+", "Min Experience", "years"), unsafe_allow_html=True)
+                st.markdown(
+                    _glass_metric(f"{jd.min_experience_years:.0f}+", "Min Experience", "years"), unsafe_allow_html=True
+                )
             with jc3:
                 st.markdown(_glass_metric(jd.role_level, "Role Level", jd.industry), unsafe_allow_html=True)
             with jc4:
@@ -1522,8 +1663,11 @@ elif selected_page == "📊 Results":
 
         # View mode selector
         _view_mode = st.radio(
-            "View", ["🏆 Rankings", "⚔️ Compare", "👤 Detail Cards"],
-            horizontal=True, key="results_view", label_visibility="collapsed",
+            "View",
+            ["🏆 Rankings", "⚔️ Compare", "👤 Detail Cards"],
+            horizontal=True,
+            key="results_view",
+            label_visibility="collapsed",
         )
         w_req = st.session_state.get("w_req", 35)
         w_pref = st.session_state.get("w_pref", 15)
@@ -1539,19 +1683,22 @@ elif selected_page == "📊 Results":
             # Score ring row for top 3
             if len(scores) >= 1:
                 ring_cols = st.columns(min(len(scores), 5))
-                for idx, col in enumerate(ring_cols[:min(len(scores), 5)]):
+                for idx, col in enumerate(ring_cols[: min(len(scores), 5)]):
                     s = scores[idx]
-                    medal = "🥇" if idx == 0 else "🥈" if idx == 1 else "🥉" if idx == 2 else f"#{idx+1}"
+                    medal = "🥇" if idx == 0 else "🥈" if idx == 1 else "🥉" if idx == 2 else f"#{idx + 1}"
                     consensus = agent_results.get(_cand_key(s))
                     agent_score = f"{consensus.consensus_score:.0f}" if consensus else "—"
                     with col:
                         st.markdown(_score_ring(s.overall_score, s.candidate.name[:15]), unsafe_allow_html=True)
-                        st.markdown(f"""
+                        st.markdown(
+                            f"""
                         <div style="text-align:center;margin-top:28px;">
                             <span class="grade-pill {_grade_css(s.grade)}">{s.grade}</span>
                             <span style="margin-left:6px;font-size:0.78rem;color:#64748b;">{medal}</span>
                         </div>
-                        """, unsafe_allow_html=True)
+                        """,
+                            unsafe_allow_html=True,
+                        )
 
             st.markdown("")
 
@@ -1559,10 +1706,20 @@ elif selected_page == "📊 Results":
             top = scores[0]
             avg_sc = sum(s.overall_score for s in scores) / len(scores)
             ov1, ov2, ov3, ov4, ov5 = st.columns(5)
-            with ov1: st.markdown(_glass_metric(len(scores), "Candidates", "screened"), unsafe_allow_html=True)
-            with ov2: st.markdown(_glass_metric(f"{avg_sc:.1f}", "Avg Score", "out of 100"), unsafe_allow_html=True)
-            with ov3: st.markdown(_glass_metric(sum(1 for s in scores if s.grade.startswith("A")), "A/A+ Grades", "top tier"), unsafe_allow_html=True)
-            with ov4: st.markdown(_glass_metric(top.candidate.name[:16], "Top Candidate", f"{top.overall_score:.1f}/100"), unsafe_allow_html=True)
+            with ov1:
+                st.markdown(_glass_metric(len(scores), "Candidates", "screened"), unsafe_allow_html=True)
+            with ov2:
+                st.markdown(_glass_metric(f"{avg_sc:.1f}", "Avg Score", "out of 100"), unsafe_allow_html=True)
+            with ov3:
+                st.markdown(
+                    _glass_metric(sum(1 for s in scores if s.grade.startswith("A")), "A/A+ Grades", "top tier"),
+                    unsafe_allow_html=True,
+                )
+            with ov4:
+                st.markdown(
+                    _glass_metric(top.candidate.name[:16], "Top Candidate", f"{top.overall_score:.1f}/100"),
+                    unsafe_allow_html=True,
+                )
             with ov5:
                 top_consensus = agent_results.get(_cand_key(top))
                 _agent_label = f"{top_consensus.consensus_recommendation}" if top_consensus else "N/A"
@@ -1580,19 +1737,26 @@ elif selected_page == "📊 Results":
                 li_status = "✅" if (li and li.url_resolves) else "⚠️" if (li and li.url) else "❌"
                 consensus = agent_results.get(_cand_key(s))
                 agent_rec = consensus.consensus_recommendation if consensus else "N/A"
-                rows.append({
-                    "Rank": f"#{s.rank}", "Candidate": s.candidate.name,
-                    "Score": f"{s.overall_score:.1f}", "Grade": s.grade,
-                    "Skills": f"{req_match}/{req_total}",
-                    "Exp": f"{s.candidate.total_experience_years:.1f}y",
-                    "Trust": f"{s.verification.overall_trust_score:.0%}",
-                    "LI": li_status, "Agent": agent_rec,
-                })
+                rows.append(
+                    {
+                        "Rank": f"#{s.rank}",
+                        "Candidate": s.candidate.name,
+                        "Score": f"{s.overall_score:.1f}",
+                        "Grade": s.grade,
+                        "Skills": f"{req_match}/{req_total}",
+                        "Exp": f"{s.candidate.total_experience_years:.1f}y",
+                        "Trust": f"{s.verification.overall_trust_score:.0%}",
+                        "LI": li_status,
+                        "Agent": agent_rec,
+                    }
+                )
             st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
             # Stacked bar comparison
             if len(scores) > 1:
-                st.markdown('<div class="sec-header purple">📈 Score Breakdown Comparison</div>', unsafe_allow_html=True)
+                st.markdown(
+                    '<div class="sec-header purple">📈 Score Breakdown Comparison</div>', unsafe_allow_html=True
+                )
                 fig_bar = go.Figure()
                 names = [s.candidate.name[:18] for s in scores]
                 for attr, label, color in [
@@ -1603,14 +1767,23 @@ elif selected_page == "📊 Results":
                     ("certifications", "Certs", "#f59e0b"),
                     ("semantic_similarity", "Semantic", "#ef4444"),
                 ]:
-                    fig_bar.add_trace(go.Bar(
-                        x=names, y=[getattr(s.breakdown, attr) for s in scores],
-                        name=label, marker_color=color,
-                    ))
-                fig_bar.update_layout(barmode="stack", template="plotly_dark",
-                                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                                       height=380, margin=dict(l=40, r=20, t=20, b=40),
-                                       legend=dict(orientation="h", y=-0.2, font=dict(size=11)))
+                    fig_bar.add_trace(
+                        go.Bar(
+                            x=names,
+                            y=[getattr(s.breakdown, attr) for s in scores],
+                            name=label,
+                            marker_color=color,
+                        )
+                    )
+                fig_bar.update_layout(
+                    barmode="stack",
+                    template="plotly_dark",
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    height=380,
+                    margin=dict(l=40, r=20, t=20, b=40),
+                    legend=dict(orientation="h", y=-0.2, font=dict(size=11)),
+                )
                 st.plotly_chart(fig_bar, use_container_width=True)
 
         # ═══════════════════════════════════════════════
@@ -1632,48 +1805,83 @@ elif selected_page == "📊 Results":
             # Score rings side by side
             lr1, lr2 = st.columns(2)
             with lr1:
-                st.markdown(f"""
+                st.markdown(
+                    f"""
                 <div class="compare-header">
                     <div class="name">{left_s.candidate.name}</div>
                     <div class="score">{left_s.overall_score:.1f}</div>
                     <span class="grade-pill {_grade_css(left_s.grade)}">{left_s.grade}</span>
                 </div>
-                """, unsafe_allow_html=True)
+                """,
+                    unsafe_allow_html=True,
+                )
             with lr2:
-                st.markdown(f"""
+                st.markdown(
+                    f"""
                 <div class="compare-header">
                     <div class="name">{right_s.candidate.name}</div>
                     <div class="score">{right_s.overall_score:.1f}</div>
                     <span class="grade-pill {_grade_css(right_s.grade)}">{right_s.grade}</span>
                 </div>
-                """, unsafe_allow_html=True)
+                """,
+                    unsafe_allow_html=True,
+                )
 
             # Radar overlay
             b_l = left_s.breakdown
             b_r = right_s.breakdown
             cats = ["Required", "Preferred", "Experience", "Education", "Certs", "Semantic"]
             maxes = [w_req, w_pref, w_exp, w_edu, w_cert, w_sem]
-            vals_l = [b_l.required_skills, b_l.preferred_skills, b_l.experience, b_l.education, b_l.certifications, b_l.semantic_similarity]
-            vals_r = [b_r.required_skills, b_r.preferred_skills, b_r.experience, b_r.education, b_r.certifications, b_r.semantic_similarity]
+            vals_l = [
+                b_l.required_skills,
+                b_l.preferred_skills,
+                b_l.experience,
+                b_l.education,
+                b_l.certifications,
+                b_l.semantic_similarity,
+            ]
+            vals_r = [
+                b_r.required_skills,
+                b_r.preferred_skills,
+                b_r.experience,
+                b_r.education,
+                b_r.certifications,
+                b_r.semantic_similarity,
+            ]
             pcts_l = [v / m * 100 if m > 0 else 0 for v, m in zip(vals_l, maxes)]
             pcts_r = [v / m * 100 if m > 0 else 0 for v, m in zip(vals_r, maxes)]
 
             fig_cmp = go.Figure()
-            fig_cmp.add_trace(go.Scatterpolar(
-                r=pcts_l + [pcts_l[0]], theta=cats + [cats[0]],
-                fill="toself", fillcolor="rgba(59,130,246,0.12)",
-                line=dict(color="#3b82f6", width=2.5), name=left_name[:18],
-            ))
-            fig_cmp.add_trace(go.Scatterpolar(
-                r=pcts_r + [pcts_r[0]], theta=cats + [cats[0]],
-                fill="toself", fillcolor="rgba(139,92,246,0.12)",
-                line=dict(color="#8b5cf6", width=2.5), name=right_name[:18],
-            ))
+            fig_cmp.add_trace(
+                go.Scatterpolar(
+                    r=pcts_l + [pcts_l[0]],
+                    theta=cats + [cats[0]],
+                    fill="toself",
+                    fillcolor="rgba(59,130,246,0.12)",
+                    line=dict(color="#3b82f6", width=2.5),
+                    name=left_name[:18],
+                )
+            )
+            fig_cmp.add_trace(
+                go.Scatterpolar(
+                    r=pcts_r + [pcts_r[0]],
+                    theta=cats + [cats[0]],
+                    fill="toself",
+                    fillcolor="rgba(139,92,246,0.12)",
+                    line=dict(color="#8b5cf6", width=2.5),
+                    name=right_name[:18],
+                )
+            )
             fig_cmp.update_layout(
-                polar=dict(radialaxis=dict(visible=True, range=[0, 100], showticklabels=False,
-                                            gridcolor="rgba(255,255,255,0.05)")),
-                template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
-                height=420, margin=dict(l=80, r=80, t=30, b=30),
+                polar=dict(
+                    radialaxis=dict(
+                        visible=True, range=[0, 100], showticklabels=False, gridcolor="rgba(255,255,255,0.05)"
+                    )
+                ),
+                template="plotly_dark",
+                paper_bgcolor="rgba(0,0,0,0)",
+                height=420,
+                margin=dict(l=80, r=80, t=30, b=30),
                 legend=dict(orientation="h", y=-0.1, font=dict(size=12)),
             )
             st.plotly_chart(fig_cmp, use_container_width=True)
@@ -1683,10 +1891,14 @@ elif selected_page == "📊 Results":
             dim_rows = []
             for cat, vl, vr, mx in zip(cats, vals_l, vals_r, maxes):
                 winner = "→" if abs(vl - vr) < 0.5 else "◀" if vl > vr else "▶"
-                dim_rows.append({
-                    "Dimension": cat, f"{left_name[:15]}": f"{vl:.1f}/{mx}",
-                    "vs": winner, f"{right_name[:15]}": f"{vr:.1f}/{mx}",
-                })
+                dim_rows.append(
+                    {
+                        "Dimension": cat,
+                        f"{left_name[:15]}": f"{vl:.1f}/{mx}",
+                        "vs": winner,
+                        f"{right_name[:15]}": f"{vr:.1f}/{mx}",
+                    }
+                )
             st.dataframe(pd.DataFrame(dim_rows), hide_index=True, use_container_width=True)
 
             # Skills diff
@@ -1699,16 +1911,22 @@ elif selected_page == "📊 Results":
             sd1, sd2, sd3 = st.columns(3)
             with sd1:
                 st.markdown(f"**Only {left_name[:15]}**")
-                for sk in sorted(only_left): st.write(f"🔵 {sk}")
-                if not only_left: st.caption("None")
+                for sk in sorted(only_left):
+                    st.write(f"🔵 {sk}")
+                if not only_left:
+                    st.caption("None")
             with sd2:
                 st.markdown("**Both match**")
-                for sk in sorted(both): st.write(f"✅ {sk}")
-                if not both: st.caption("None")
+                for sk in sorted(both):
+                    st.write(f"✅ {sk}")
+                if not both:
+                    st.caption("None")
             with sd3:
                 st.markdown(f"**Only {right_name[:15]}**")
-                for sk in sorted(only_right): st.write(f"🟣 {sk}")
-                if not only_right: st.caption("None")
+                for sk in sorted(only_right):
+                    st.write(f"🟣 {sk}")
+                if not only_right:
+                    st.caption("None")
 
         # ═══════════════════════════════════════════════
         # VIEW: DETAIL CARDS
@@ -1719,7 +1937,10 @@ elif selected_page == "📊 Results":
                 medal = "🥇" if s.rank == 1 else "🥈" if s.rank == 2 else "🥉" if s.rank == 3 else f"#{s.rank}"
                 consensus = agent_results.get(_cand_key(s))
                 agent_badge = f" · 🤖 {consensus.consensus_recommendation}" if consensus else ""
-                with st.expander(f"{medal}  {s.candidate.name}  ·  {s.overall_score:.1f}/100  ·  {s.grade}{agent_badge}", expanded=(s.rank == 1)):
+                with st.expander(
+                    f"{medal}  {s.candidate.name}  ·  {s.overall_score:.1f}/100  ·  {s.grade}{agent_badge}",
+                    expanded=(s.rank == 1),
+                ):
                     # Top row: score ring + info + agent verdict
                     tc1, tc2, tc3 = st.columns([1, 2, 1])
                     with tc1:
@@ -1730,28 +1951,40 @@ elif selected_page == "📊 Results":
                     with tc2:
                         st.markdown(f"### {s.candidate.name}")
                         st.markdown(f"📧 {s.candidate.email or 'N/A'}  ·  📱 {s.candidate.phone or 'N/A'}")
-                        st.markdown(f"📍 {s.candidate.location or 'N/A'}  ·  🕐 **{s.candidate.total_experience_years:.1f}y** experience")
-                        li_url = s.candidate.linkedin_url or (s.verification.linkedin.url if s.verification.linkedin else "")
+                        st.markdown(
+                            f"📍 {s.candidate.location or 'N/A'}  ·  🕐 **{s.candidate.total_experience_years:.1f}y** experience"
+                        )
+                        li_url = s.candidate.linkedin_url or (
+                            s.verification.linkedin.url if s.verification.linkedin else ""
+                        )
                         st.markdown(f"🔗 {li_url or 'N/A'}  ·  🐙 {s.candidate.github_url or 'N/A'}")
                         if consensus:
-                            st.markdown(f"🤖 **{consensus.consensus_recommendation}** · Confidence: **{consensus.confidence:.0%}**")
+                            st.markdown(
+                                f"🤖 **{consensus.consensus_recommendation}** · Confidence: **{consensus.confidence:.0%}**"
+                            )
                             if consensus.risk_flags:
                                 for rf in consensus.risk_flags[:3]:
                                     st.caption(rf)
                     with tc3:
-                        st.markdown(f"""
+                        st.markdown(
+                            f"""
                         <div class="glass-card" style="padding:1rem;">
                             <div class="value" style="font-size:1.6rem;color:{_grade_color(s.grade)}">{s.grade}</div>
                             <div class="label">Grade</div>
                             <div class="sublabel">Rank #{s.rank}</div>
                         </div>
-                        """, unsafe_allow_html=True)
-                        st.markdown(f"""
+                        """,
+                            unsafe_allow_html=True,
+                        )
+                        st.markdown(
+                            f"""
                         <div class="glass-card" style="padding:1rem;margin-top:0.5rem;">
                             <div class="value" style="font-size:1.3rem;">{s.verification.overall_trust_score:.0%}</div>
                             <div class="label">Trust Score</div>
                         </div>
-                        """, unsafe_allow_html=True)
+                        """,
+                            unsafe_allow_html=True,
+                        )
 
                     st.markdown("---")
 
@@ -1761,31 +1994,58 @@ elif selected_page == "📊 Results":
                         b = s.breakdown
                         cats = ["Required", "Preferred", "Experience", "Education", "Certs", "Semantic"]
                         maxes = [w_req, w_pref, w_exp, w_edu, w_cert, w_sem]
-                        vals = [b.required_skills, b.preferred_skills, b.experience, b.education, b.certifications, b.semantic_similarity]
+                        vals = [
+                            b.required_skills,
+                            b.preferred_skills,
+                            b.experience,
+                            b.education,
+                            b.certifications,
+                            b.semantic_similarity,
+                        ]
                         pcts = [v / m * 100 if m > 0 else 0 for v, m in zip(vals, maxes)]
                         fig_r = go.Figure()
-                        fig_r.add_trace(go.Scatterpolar(
-                            r=pcts + [pcts[0]], theta=cats + [cats[0]],
-                            fill="toself", fillcolor="rgba(56,189,248,0.12)",
-                            line=dict(color="#38bdf8", width=2.5),
-                        ))
-                        fig_r.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 100], showticklabels=False,
-                                                                        gridcolor="rgba(255,255,255,0.05)")),
-                                             showlegend=False, template="plotly_dark",
-                                             paper_bgcolor="rgba(0,0,0,0)", height=280,
-                                             margin=dict(l=60, r=60, t=15, b=15))
+                        fig_r.add_trace(
+                            go.Scatterpolar(
+                                r=pcts + [pcts[0]],
+                                theta=cats + [cats[0]],
+                                fill="toself",
+                                fillcolor="rgba(56,189,248,0.12)",
+                                line=dict(color="#38bdf8", width=2.5),
+                            )
+                        )
+                        fig_r.update_layout(
+                            polar=dict(
+                                radialaxis=dict(
+                                    visible=True,
+                                    range=[0, 100],
+                                    showticklabels=False,
+                                    gridcolor="rgba(255,255,255,0.05)",
+                                )
+                            ),
+                            showlegend=False,
+                            template="plotly_dark",
+                            paper_bgcolor="rgba(0,0,0,0)",
+                            height=280,
+                            margin=dict(l=60, r=60, t=15, b=15),
+                        )
                         st.plotly_chart(fig_r, use_container_width=True)
                     with rc2:
-                        score_df = pd.DataFrame({
-                            "Dimension": cats, "Score": [f"{v:.1f}" for v in vals], "Max": maxes,
-                            "Pct": [f"{p:.0f}%" for p in pcts],
-                        })
+                        score_df = pd.DataFrame(
+                            {
+                                "Dimension": cats,
+                                "Score": [f"{v:.1f}" for v in vals],
+                                "Max": maxes,
+                                "Pct": [f"{p:.0f}%" for p in pcts],
+                            }
+                        )
                         st.dataframe(score_df, hide_index=True, use_container_width=True)
                         st.markdown(f"**Total: {s.overall_score:.1f} / 100**")
                         if jd:
                             gap = compute_skill_gap(s.candidate.skills, s.candidate.raw_text, jd)
                             sev = {"Critical": "🔴", "Moderate": "🟡", "Low": "🟢"}.get(gap["gap_severity"], "⚪")
-                            st.markdown(f"**Skill Gap:** {sev} {gap['gap_severity']} ({gap['required_match_pct']}% req match)")
+                            st.markdown(
+                                f"**Skill Gap:** {sev} {gap['gap_severity']} ({gap['required_match_pct']}% req match)"
+                            )
 
                     # Skills
                     sk1, sk2 = st.columns(2)
@@ -1806,7 +2066,9 @@ elif selected_page == "📊 Results":
                     with vc1:
                         st.markdown("**🏢 Companies**")
                         for co in s.verification.companies:
-                            st.write(f"{'✅' if co.found else '❌'} **{co.name}** ({co.company_type}, {co.legitimacy_score:.0%})")
+                            st.write(
+                                f"{'✅' if co.found else '❌'} **{co.name}** ({co.company_type}, {co.legitimacy_score:.0%})"
+                            )
                     with vc2:
                         st.markdown("**🔗 LinkedIn**")
                         li = s.verification.linkedin
@@ -1825,7 +2087,9 @@ elif selected_page == "📊 Results":
                         st.markdown("**📧 Email**")
                         if ident and ident.email:
                             em = ident.email
-                            st.write(f"{'✅' if em.format_valid else '❌'} Format · {'✅' if em.mx_record_exists else '❌'} MX · {em.domain_type}")
+                            st.write(
+                                f"{'✅' if em.format_valid else '❌'} Format · {'✅' if em.mx_record_exists else '❌'} MX · {em.domain_type}"
+                            )
                         st.markdown("**📅 Timeline**")
                         if ident and ident.timeline:
                             tl = ident.timeline
@@ -1837,27 +2101,36 @@ elif selected_page == "📊 Results":
         st.markdown("---")
         if st.button("📥 Download JSON Report", use_container_width=True):
             from report_generator import _score_to_dict
+
             data = {
                 "generated_at": datetime.now().isoformat(),
                 "job_title": jd.title if jd else "",
                 "candidates": [_score_to_dict(s) for s in scores],
             }
-            st.download_button("📥 Download", json.dumps(data, indent=2, default=str),
-                                file_name="screening_report.json", mime="application/json")
+            st.download_button(
+                "📥 Download",
+                json.dumps(data, indent=2, default=str),
+                file_name="screening_report.json",
+                mime="application/json",
+            )
 
 
 # =====================================================================
 # PAGE: AGENT PANEL
 # =====================================================================
 elif selected_page == "🤖 Agent Panel":
-    _hero("🤖 Multi-Agent Evaluation Panel",
-          "11 specialist agents evaluate each candidate · Consensus-driven assessment",
-          "COLLABORATIVE AI")
+    _hero(
+        "🤖 Multi-Agent Evaluation Panel",
+        "11 specialist agents evaluate each candidate · Consensus-driven assessment",
+        "COLLABORATIVE AI",
+    )
 
     agent_results = st.session_state.agent_results
 
     if not agent_results:
-        _empty_state("🤖", "No Agent Evaluations", "Run screening with 'Agent Panel Evaluation' enabled to see results here.")
+        _empty_state(
+            "🤖", "No Agent Evaluations", "Run screening with 'Agent Panel Evaluation' enabled to see results here."
+        )
     else:
         selected_candidate = st.selectbox(
             "Select Candidate",
@@ -1876,7 +2149,8 @@ elif selected_page == "🤖 Agent Panel":
                 _rec_clr = _rec_color(consensus.consensus_recommendation)
                 _grade_clr = _grade_color(consensus.consensus_grade)
                 _conf_pct = f"{consensus.confidence:.0%}"
-                st.markdown(f"""
+                st.markdown(
+                    f"""
                 <div style="padding:0.5rem 0;">
                     <div style="font-size:1.5rem;font-weight:800;color:#0f172a;margin-bottom:0.3rem;">
                         {selected_candidate}
@@ -1896,15 +2170,20 @@ elif selected_page == "🤖 Agent Panel":
                         </span>
                     </div>
                     <p style="color:#475569;font-size:0.82rem;line-height:1.6;margin:0;">
-                        {consensus.summary[:300]}{'…' if len(consensus.summary) > 300 else ''}
+                        {consensus.summary[:300]}{"…" if len(consensus.summary) > 300 else ""}
                     </p>
                 </div>
-                """, unsafe_allow_html=True)
+                """,
+                    unsafe_allow_html=True,
+                )
             with ch3:
                 _n_agents = len(consensus.evaluations)
-                _n_hire = sum(1 for e in consensus.evaluations if "Hire" in e.recommendation and "No" not in e.recommendation)
+                _n_hire = sum(
+                    1 for e in consensus.evaluations if "Hire" in e.recommendation and "No" not in e.recommendation
+                )
                 _n_no = _n_agents - _n_hire
-                st.markdown(f"""
+                st.markdown(
+                    f"""
                 <div class="glass-card" style="padding:1rem;text-align:center;">
                     <div style="font-size:1.8rem;font-weight:900;color:#34d399;">{_n_hire}</div>
                     <div class="label">Hire Votes</div>
@@ -1913,7 +2192,9 @@ elif selected_page == "🤖 Agent Panel":
                     <div style="font-size:1.8rem;font-weight:900;color:#f87171;">{_n_no}</div>
                     <div class="label">No Hire</div>
                 </div>
-                """, unsafe_allow_html=True)
+                """,
+                    unsafe_allow_html=True,
+                )
 
             if consensus.risk_flags:
                 st.markdown("")
@@ -1926,7 +2207,7 @@ elif selected_page == "🤖 Agent Panel":
             st.markdown('<div class="sec-header">👥 Individual Agent Evaluations</div>', unsafe_allow_html=True)
 
             for row_start in range(0, len(consensus.evaluations), 2):
-                row_evs = consensus.evaluations[row_start:row_start + 2]
+                row_evs = consensus.evaluations[row_start : row_start + 2]
                 cols = st.columns(len(row_evs))
                 for col, ev in zip(cols, row_evs):
                     with col:
@@ -1934,7 +2215,8 @@ elif selected_page == "🤖 Agent Panel":
                         color_name = _AGENT_COLORS.get(ev.agent_name, "blue")
                         rec_clr = _rec_color(ev.recommendation)
                         # Premium agent card header
-                        st.markdown(f"""
+                        st.markdown(
+                            f"""
                         <div class="agent-tile {color_name}" style="margin-bottom:0;border-radius:12px 12px 0 0;">
                             <div style="display:flex;justify-content:space-between;align-items:center;">
                                 <div class="aname">{icon} {ev.agent_name}</div>
@@ -1950,17 +2232,23 @@ elif selected_page == "🤖 Agent Panel":
                                               border:1px solid {rec_clr}25;">{ev.recommendation}</span>
                             </div>
                         </div>
-                        """, unsafe_allow_html=True)
+                        """,
+                            unsafe_allow_html=True,
+                        )
                         with st.expander("View Details", expanded=False):
                             em1, em2 = st.columns(2)
                             with em1:
                                 st.markdown("**✅ Strengths**")
                                 for s_item in ev.strengths[:5]:
-                                    st.markdown(f"<span style='color:#34d399;'>●</span> {s_item}", unsafe_allow_html=True)
+                                    st.markdown(
+                                        f"<span style='color:#34d399;'>●</span> {s_item}", unsafe_allow_html=True
+                                    )
                             with em2:
                                 st.markdown("**⚠️ Concerns**")
                                 for c_item in ev.concerns[:5]:
-                                    st.markdown(f"<span style='color:#fbbf24;'>●</span> {c_item}", unsafe_allow_html=True)
+                                    st.markdown(
+                                        f"<span style='color:#fbbf24;'>●</span> {c_item}", unsafe_allow_html=True
+                                    )
                             if ev.skill_gaps:
                                 gap_pills = " ".join(
                                     f'<span style="background:rgba(239,68,68,0.08);color:#f87171;padding:0.15rem 0.5rem;'
@@ -1978,29 +2266,36 @@ elif selected_page == "🤖 Agent Panel":
             agent_scores = [ev.score for ev in consensus.evaluations]
 
             fig_agent = go.Figure()
-            fig_agent.add_trace(go.Scatterpolar(
-                r=agent_scores + [agent_scores[0]],
-                theta=agent_names + [agent_names[0]],
-                fill="toself", fillcolor="rgba(56,189,248,0.12)",
-                line=dict(color="#38bdf8", width=2.5),
-                name=selected_candidate,
-            ))
+            fig_agent.add_trace(
+                go.Scatterpolar(
+                    r=agent_scores + [agent_scores[0]],
+                    theta=agent_names + [agent_names[0]],
+                    fill="toself",
+                    fillcolor="rgba(56,189,248,0.12)",
+                    line=dict(color="#38bdf8", width=2.5),
+                    name=selected_candidate,
+                )
+            )
             # Add threshold ring
-            fig_agent.add_trace(go.Scatterpolar(
-                r=[70] * (len(agent_names) + 1),
-                theta=agent_names + [agent_names[0]],
-                fill="none", line=dict(color="rgba(251,191,36,0.3)", width=1, dash="dot"),
-                name="Hire Threshold",
-            ))
+            fig_agent.add_trace(
+                go.Scatterpolar(
+                    r=[70] * (len(agent_names) + 1),
+                    theta=agent_names + [agent_names[0]],
+                    fill="none",
+                    line=dict(color="rgba(251,191,36,0.3)", width=1, dash="dot"),
+                    name="Hire Threshold",
+                )
+            )
             fig_agent.update_layout(
                 polar=dict(
-                    radialaxis=dict(visible=True, range=[0, 100], tickfont=dict(size=9),
-                                     gridcolor="rgba(0,0,0,0.04)"),
+                    radialaxis=dict(visible=True, range=[0, 100], tickfont=dict(size=9), gridcolor="rgba(0,0,0,0.04)"),
                     angularaxis=dict(gridcolor="rgba(0,0,0,0.04)"),
                     bgcolor="rgba(0,0,0,0)",
                 ),
-                template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
-                height=420, margin=dict(l=90, r=90, t=30, b=30),
+                template="plotly_dark",
+                paper_bgcolor="rgba(0,0,0,0)",
+                height=420,
+                margin=dict(l=90, r=90, t=30, b=30),
                 legend=dict(orientation="h", y=-0.08, font=dict(size=10)),
             )
             st.plotly_chart(fig_agent, use_container_width=True)
@@ -2010,17 +2305,36 @@ elif selected_page == "🤖 Agent Panel":
             _sorted_evs = sorted(consensus.evaluations, key=lambda e: e.score, reverse=True)
             _ev_names = [e.agent_name for e in _sorted_evs]
             _ev_scores = [e.score for e in _sorted_evs]
-            _ev_colors = ["#34d399" if s >= 80 else "#60a5fa" if s >= 70 else "#fbbf24" if s >= 60
-                           else "#fb923c" if s >= 50 else "#f87171" for s in _ev_scores]
+            _ev_colors = [
+                "#34d399"
+                if s >= 80
+                else "#60a5fa"
+                if s >= 70
+                else "#fbbf24"
+                if s >= 60
+                else "#fb923c"
+                if s >= 50
+                else "#f87171"
+                for s in _ev_scores
+            ]
 
-            fig_bar = go.Figure(go.Bar(
-                x=_ev_scores, y=_ev_names, orientation="h",
-                marker_color=_ev_colors, text=[f"{s}" for s in _ev_scores], textposition="auto",
-                textfont=dict(family="JetBrains Mono", weight="bold"),
-            ))
+            fig_bar = go.Figure(
+                go.Bar(
+                    x=_ev_scores,
+                    y=_ev_names,
+                    orientation="h",
+                    marker_color=_ev_colors,
+                    text=[f"{s}" for s in _ev_scores],
+                    textposition="auto",
+                    textfont=dict(family="JetBrains Mono", weight="bold"),
+                )
+            )
             fig_bar.update_layout(
-                template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                height=320, margin=dict(l=10, r=20, t=10, b=10),
+                template="plotly_dark",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                height=320,
+                margin=dict(l=10, r=20, t=10, b=10),
                 yaxis=dict(autorange="reversed"),
                 xaxis=dict(range=[0, 100], gridcolor="rgba(0,0,0,0.04)"),
             )
@@ -2034,7 +2348,7 @@ elif selected_page == "🤖 Agent Panel":
                         f'<div class="disc-bubble">'
                         f'<span class="agent">{_agent_icon(msg.agent_name)} {msg.agent_name}</span> '
                         f'<span class="round">Round {msg.round_number}</span><br/>'
-                        f'{msg.message}</div>',
+                        f"{msg.message}</div>",
                         unsafe_allow_html=True,
                     )
 
@@ -2042,7 +2356,8 @@ elif selected_page == "🤖 Agent Panel":
             if consensus.interview_focus_areas:
                 st.markdown('<div class="sec-header green">🎯 Interview Focus Areas</div>', unsafe_allow_html=True)
                 for i, q in enumerate(consensus.interview_focus_areas, 1):
-                    st.markdown(f"""
+                    st.markdown(
+                        f"""
                     <div style="display:flex;align-items:flex-start;gap:0.7rem;margin-bottom:0.6rem;">
                         <span style="background:linear-gradient(135deg,#38bdf8,#818cf8);color:#fff;
                                       min-width:1.6rem;height:1.6rem;border-radius:50%;display:flex;
@@ -2050,28 +2365,32 @@ elif selected_page == "🤖 Agent Panel":
                                       font-weight:800;">{i}</span>
                         <span style="color:#334155;font-size:0.85rem;line-height:1.5;">{q}</span>
                     </div>
-                    """, unsafe_allow_html=True)
+                    """,
+                        unsafe_allow_html=True,
+                    )
 
 
 # =====================================================================
 # PAGE: HISTORY
 # =====================================================================
 elif selected_page == "📅 History":
-    _hero("📅 Screening History",
-          "All past screening sessions · Searchable by date, month, year")
+    _hero("📅 Screening History", "All past screening sessions · Searchable by date, month, year")
 
     hc1, hc2, hc3 = st.columns(3)
     with hc1:
         filter_type = st.selectbox("Filter by:", ["All", "Month", "Year"], key="hist_filter")
     with hc2:
         if filter_type == "Month":
-            selected_year = st.number_input("Year", min_value=2024, max_value=2030,
-                                             value=datetime.now().year, key="hist_year")
-            selected_month = st.number_input("Month", min_value=1, max_value=12,
-                                              value=datetime.now().month, key="hist_month")
+            selected_year = st.number_input(
+                "Year", min_value=2024, max_value=2030, value=datetime.now().year, key="hist_year"
+            )
+            selected_month = st.number_input(
+                "Month", min_value=1, max_value=12, value=datetime.now().month, key="hist_month"
+            )
         elif filter_type == "Year":
-            selected_year = st.number_input("Year", min_value=2024, max_value=2030,
-                                             value=datetime.now().year, key="hist_year_only")
+            selected_year = st.number_input(
+                "Year", min_value=2024, max_value=2030, value=datetime.now().year, key="hist_year_only"
+            )
     with hc3:
         search_name = st.text_input("🔍 Search candidate:", key="hist_search")
 
@@ -2090,22 +2409,24 @@ elif selected_page == "📅 History":
 
         sess_rows = []
         for sess in sessions:
-            sess_rows.append({
-                "ID": sess["id"],
-                "Date": sess["created_at"][:16],
-                "JD Title": sess["jd_title"],
-                "Role": sess["jd_role"],
-                "Candidates": sess["total_candidates"],
-                "Avg Score": f"{sess['avg_score']:.1f}",
-                "Top": sess["top_candidate"],
-                "Top Score": f"{sess['top_score']:.1f}",
-            })
+            sess_rows.append(
+                {
+                    "ID": sess["id"],
+                    "Date": sess["created_at"][:16],
+                    "JD Title": sess["jd_title"],
+                    "Role": sess["jd_role"],
+                    "Candidates": sess["total_candidates"],
+                    "Avg Score": f"{sess['avg_score']:.1f}",
+                    "Top": sess["top_candidate"],
+                    "Top Score": f"{sess['top_score']:.1f}",
+                }
+            )
         st.dataframe(pd.DataFrame(sess_rows), use_container_width=True, hide_index=True)
 
         selected_session = st.selectbox(
             "View session details:",
             options=[s["id"] for s in sessions],
-            format_func=lambda x: f"Session {x} — {next((s['jd_title'] for s in sessions if s['id']==x), '')}",
+            format_func=lambda x: f"Session {x} — {next((s['jd_title'] for s in sessions if s['id'] == x), '')}",
             key="hist_session_select",
         )
 
@@ -2125,7 +2446,9 @@ elif selected_page == "📅 History":
             if cands:
                 st.markdown(f"### 📋 Session {selected_session} — {len(cands)} candidates")
                 for cand in cands:
-                    with st.expander(f"#{cand['rank']} · {cand['name']} · {cand['overall_score']}/100 · {cand['grade']}"):
+                    with st.expander(
+                        f"#{cand['rank']} · {cand['name']} · {cand['overall_score']}/100 · {cand['grade']}"
+                    ):
                         dc1, dc2, dc3 = st.columns(3)
                         with dc1:
                             st.write(f"📧 {cand['email']}")
@@ -2136,21 +2459,23 @@ elif selected_page == "📅 History":
                             st.write(f"🔗 {cand['linkedin'] or 'N/A'}")
                             st.write(f"📁 {cand['source_file']}")
                         with dc3:
-                            if isinstance(cand['breakdown'], dict):
-                                for k, v in cand['breakdown'].items():
+                            if isinstance(cand["breakdown"], dict):
+                                for k, v in cand["breakdown"].items():
                                     st.write(f"**{k}:** {v}")
 
-                        if isinstance(cand['matched_required'], list) and cand['matched_required']:
+                        if isinstance(cand["matched_required"], list) and cand["matched_required"]:
                             st.success(f"✅ Matched: {', '.join(cand['matched_required'])}")
-                        if isinstance(cand['missing_required'], list) and cand['missing_required']:
+                        if isinstance(cand["missing_required"], list) and cand["missing_required"]:
                             st.error(f"❌ Missing: {', '.join(cand['missing_required'])}")
 
-                        if isinstance(cand['agent_consensus'], dict) and cand['agent_consensus']:
-                            ac = cand['agent_consensus']
-                            if 'consensus_score' in ac:
-                                st.info(f"🤖 **Agent Consensus:** {ac.get('consensus_score', 'N/A')}/100 — "
-                                       f"{ac.get('consensus_recommendation', 'N/A')} "
-                                       f"(Confidence: {ac.get('confidence', 'N/A')})")
+                        if isinstance(cand["agent_consensus"], dict) and cand["agent_consensus"]:
+                            ac = cand["agent_consensus"]
+                            if "consensus_score" in ac:
+                                st.info(
+                                    f"🤖 **Agent Consensus:** {ac.get('consensus_score', 'N/A')}/100 — "
+                                    f"{ac.get('consensus_recommendation', 'N/A')} "
+                                    f"(Confidence: {ac.get('confidence', 'N/A')})"
+                                )
     else:
         _empty_state("📅", "No Screening History", "Run a screening session to start tracking results over time.")
 
@@ -2163,8 +2488,10 @@ elif selected_page == "📅 History":
             results = []
         if results:
             for r in results:
-                st.write(f"**{r['name']}** — Score: {r['overall_score']} ({r['grade']}) — "
-                        f"JD: {r.get('jd_title', 'N/A')} — Date: {r.get('session_date', 'N/A')}")
+                st.write(
+                    f"**{r['name']}** — Score: {r['overall_score']} ({r['grade']}) — "
+                    f"JD: {r.get('jd_title', 'N/A')} — Date: {r.get('session_date', 'N/A')}"
+                )
         else:
             st.info("No candidates found.")
 
@@ -2173,16 +2500,24 @@ elif selected_page == "📅 History":
 # PAGE: ANALYTICS
 # =====================================================================
 elif selected_page == "📈 Analytics":
-    _hero("📈 Screening Analytics",
-          "Aggregate statistics · Trends · Grade distributions · Skills heatmap")
+    _hero("📈 Screening Analytics", "Aggregate statistics · Trends · Grade distributions · Skills heatmap")
 
     try:
         stats = get_stats_summary()
     except Exception:
-        stats = {"total_sessions": 0, "total_candidates": 0, "unique_candidates": 0,
-                 "avg_score": 0, "top_candidate": None, "grade_distribution": {},
-                 "monthly_trend": [], "pass_rate": 0, "top_demanded_skills": [],
-                 "top_missing_skills": [], "top_matched_skills": []}
+        stats = {
+            "total_sessions": 0,
+            "total_candidates": 0,
+            "unique_candidates": 0,
+            "avg_score": 0,
+            "top_candidate": None,
+            "grade_distribution": {},
+            "monthly_trend": [],
+            "pass_rate": 0,
+            "top_demanded_skills": [],
+            "top_missing_skills": [],
+            "top_matched_skills": [],
+        }
 
     # Row 1: Key metrics — premium gradient values
     ac1, ac2, ac3, ac4, ac5, ac6 = st.columns(6)
@@ -2190,12 +2525,13 @@ elif selected_page == "📈 Analytics":
         ("#38bdf8,#818cf8", stats["total_sessions"], "Sessions", "screening runs"),
         ("#34d399,#38bdf8", stats["total_candidates"], "Candidates", "total scans"),
         ("#818cf8,#c084fc", stats.get("unique_candidates", "—"), "Unique", "distinct names"),
-        ("#c084fc,#f472b6", f'{stats["avg_score"]:.1f}' if stats["avg_score"] else "0", "Avg Score", "out of 100"),
-        ("#fbbf24,#f97316", f'{stats.get("pass_rate", 0)}%', "Pass Rate", "score ≥ 70"),
+        ("#c084fc,#f472b6", f"{stats['avg_score']:.1f}" if stats["avg_score"] else "0", "Avg Score", "out of 100"),
+        ("#fbbf24,#f97316", f"{stats.get('pass_rate', 0)}%", "Pass Rate", "score ≥ 70"),
     ]
     for _col, (_grad, _val, _lbl, _sub) in zip([ac1, ac2, ac3, ac4, ac5], _metric_styles):
         with _col:
-            st.markdown(f"""
+            st.markdown(
+                f"""
             <div class="glass-card" style="text-align:center;padding:1rem 0.5rem;">
                 <div style="font-size:1.6rem;font-weight:900;background:linear-gradient(135deg,{_grad});
                             -webkit-background-clip:text;-webkit-text-fill-color:transparent;
@@ -2204,7 +2540,9 @@ elif selected_page == "📈 Analytics":
                 <div class="label">{_lbl}</div>
                 <div class="sublabel">{_sub}</div>
             </div>
-            """, unsafe_allow_html=True)
+            """,
+                unsafe_allow_html=True,
+            )
 
     with ac6:
         top_c = stats.get("top_candidate")
@@ -2230,14 +2568,22 @@ elif selected_page == "📈 Analytics":
             grade_order = ["A+", "A", "B+", "B", "C", "D", "F"]
             grade_vals = [grade_dist.get(g, 0) for g in grade_order]
             grade_colors = ["#10b981", "#10b981", "#3b82f6", "#3b82f6", "#f59e0b", "#f97316", "#ef4444"]
-            fig_grade = go.Figure(go.Bar(
-                x=grade_order, y=grade_vals,
-                marker_color=grade_colors,
-                text=grade_vals, textposition="auto",
-            ))
-            fig_grade.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
-                                     plot_bgcolor="rgba(0,0,0,0)", height=300,
-                                     margin=dict(l=30, r=20, t=20, b=30))
+            fig_grade = go.Figure(
+                go.Bar(
+                    x=grade_order,
+                    y=grade_vals,
+                    marker_color=grade_colors,
+                    text=grade_vals,
+                    textposition="auto",
+                )
+            )
+            fig_grade.update_layout(
+                template="plotly_dark",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                height=300,
+                margin=dict(l=30, r=20, t=20, b=30),
+            )
             st.plotly_chart(fig_grade, use_container_width=True)
         else:
             st.info("No grade data yet.")
@@ -2252,14 +2598,25 @@ elif selected_page == "📈 Analytics":
 
             fig_trend = go.Figure()
             fig_trend.add_trace(go.Bar(x=months, y=counts, name="Candidates", marker_color="#3b82f6", opacity=0.7))
-            fig_trend.add_trace(go.Scatter(x=months, y=avgs, name="Avg Score",
-                                            mode="lines+markers", yaxis="y2",
-                                            line=dict(color="#f59e0b", width=2.5),
-                                            marker=dict(size=7)))
+            fig_trend.add_trace(
+                go.Scatter(
+                    x=months,
+                    y=avgs,
+                    name="Avg Score",
+                    mode="lines+markers",
+                    yaxis="y2",
+                    line=dict(color="#f59e0b", width=2.5),
+                    marker=dict(size=7),
+                )
+            )
             fig_trend.update_layout(
-                template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                height=300, margin=dict(l=30, r=40, t=20, b=30),
-                yaxis=dict(title="Candidates"), yaxis2=dict(title="Avg Score", overlaying="y", side="right"),
+                template="plotly_dark",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                height=300,
+                margin=dict(l=30, r=40, t=20, b=30),
+                yaxis=dict(title="Candidates"),
+                yaxis2=dict(title="Avg Score", overlaying="y", side="right"),
                 legend=dict(orientation="h", y=-0.2, font=dict(size=10)),
             )
             st.plotly_chart(fig_trend, use_container_width=True)
@@ -2281,11 +2638,24 @@ elif selected_page == "📈 Analytics":
             if top_demanded:
                 _sk_names = [s[0].title() for s in top_demanded[:10]]
                 _sk_counts = [s[1] for s in top_demanded[:10]]
-                fig_dem = go.Figure(go.Bar(x=_sk_counts, y=_sk_names, orientation="h",
-                                            marker_color="#3b82f6", text=_sk_counts, textposition="auto"))
-                fig_dem.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
-                                       plot_bgcolor="rgba(0,0,0,0)", height=300,
-                                       margin=dict(l=10, r=10, t=10, b=10), yaxis=dict(autorange="reversed"))
+                fig_dem = go.Figure(
+                    go.Bar(
+                        x=_sk_counts,
+                        y=_sk_names,
+                        orientation="h",
+                        marker_color="#3b82f6",
+                        text=_sk_counts,
+                        textposition="auto",
+                    )
+                )
+                fig_dem.update_layout(
+                    template="plotly_dark",
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    height=300,
+                    margin=dict(l=10, r=10, t=10, b=10),
+                    yaxis=dict(autorange="reversed"),
+                )
                 st.plotly_chart(fig_dem, use_container_width=True)
             else:
                 st.caption("No JD data yet.")
@@ -2294,11 +2664,24 @@ elif selected_page == "📈 Analytics":
             if top_matched:
                 _sk_names = [s[0].title() for s in top_matched[:10]]
                 _sk_counts = [s[1] for s in top_matched[:10]]
-                fig_mat = go.Figure(go.Bar(x=_sk_counts, y=_sk_names, orientation="h",
-                                            marker_color="#10b981", text=_sk_counts, textposition="auto"))
-                fig_mat.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
-                                       plot_bgcolor="rgba(0,0,0,0)", height=300,
-                                       margin=dict(l=10, r=10, t=10, b=10), yaxis=dict(autorange="reversed"))
+                fig_mat = go.Figure(
+                    go.Bar(
+                        x=_sk_counts,
+                        y=_sk_names,
+                        orientation="h",
+                        marker_color="#10b981",
+                        text=_sk_counts,
+                        textposition="auto",
+                    )
+                )
+                fig_mat.update_layout(
+                    template="plotly_dark",
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    height=300,
+                    margin=dict(l=10, r=10, t=10, b=10),
+                    yaxis=dict(autorange="reversed"),
+                )
                 st.plotly_chart(fig_mat, use_container_width=True)
             else:
                 st.caption("No match data yet.")
@@ -2307,11 +2690,24 @@ elif selected_page == "📈 Analytics":
             if top_missing:
                 _sk_names = [s[0].title() for s in top_missing[:10]]
                 _sk_counts = [s[1] for s in top_missing[:10]]
-                fig_mis = go.Figure(go.Bar(x=_sk_counts, y=_sk_names, orientation="h",
-                                            marker_color="#ef4444", text=_sk_counts, textposition="auto"))
-                fig_mis.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
-                                       plot_bgcolor="rgba(0,0,0,0)", height=300,
-                                       margin=dict(l=10, r=10, t=10, b=10), yaxis=dict(autorange="reversed"))
+                fig_mis = go.Figure(
+                    go.Bar(
+                        x=_sk_counts,
+                        y=_sk_names,
+                        orientation="h",
+                        marker_color="#ef4444",
+                        text=_sk_counts,
+                        textposition="auto",
+                    )
+                )
+                fig_mis.update_layout(
+                    template="plotly_dark",
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    height=300,
+                    margin=dict(l=10, r=10, t=10, b=10),
+                    yaxis=dict(autorange="reversed"),
+                )
                 st.plotly_chart(fig_mis, use_container_width=True)
             else:
                 st.caption("No gap data yet.")
@@ -2326,28 +2722,41 @@ elif selected_page == "📈 Analytics":
     if _current_agent_results:
         # Build per-agent score table across all candidates in current session
         _agent_score_map = {}  # {agent_name: [scores]}
-        _agent_rec_map = {}    # {agent_name: {rec: count}}
+        _agent_rec_map = {}  # {agent_name: {rec: count}}
         for cand_name, consensus in _current_agent_results.items():
             if hasattr(consensus, "evaluations"):
                 for ev in consensus.evaluations:
                     _agent_score_map.setdefault(ev.agent_name, []).append(ev.score)
                     _agent_rec_map.setdefault(ev.agent_name, {})
-                    _agent_rec_map[ev.agent_name][ev.recommendation] = _agent_rec_map[ev.agent_name].get(ev.recommendation, 0) + 1
+                    _agent_rec_map[ev.agent_name][ev.recommendation] = (
+                        _agent_rec_map[ev.agent_name].get(ev.recommendation, 0) + 1
+                    )
 
         if _agent_score_map:
             ag1, ag2 = st.columns(2)
             with ag1:
                 st.markdown("**Agent Avg Scores (Current Session)**")
                 _agent_names = list(_agent_score_map.keys())
-                _agent_avgs = [round(sum(v)/len(v), 1) for v in _agent_score_map.values()]
+                _agent_avgs = [round(sum(v) / len(v), 1) for v in _agent_score_map.values()]
                 _colors = ["#ef4444" if a < 50 else "#f59e0b" if a < 70 else "#10b981" for a in _agent_avgs]
-                fig_ag = go.Figure(go.Bar(
-                    x=_agent_avgs, y=_agent_names, orientation="h",
-                    marker_color=_colors, text=_agent_avgs, textposition="auto",
-                ))
-                fig_ag.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
-                                      plot_bgcolor="rgba(0,0,0,0)", height=350,
-                                      margin=dict(l=10, r=10, t=10, b=10), yaxis=dict(autorange="reversed"))
+                fig_ag = go.Figure(
+                    go.Bar(
+                        x=_agent_avgs,
+                        y=_agent_names,
+                        orientation="h",
+                        marker_color=_colors,
+                        text=_agent_avgs,
+                        textposition="auto",
+                    )
+                )
+                fig_ag.update_layout(
+                    template="plotly_dark",
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    height=350,
+                    margin=dict(l=10, r=10, t=10, b=10),
+                    yaxis=dict(autorange="reversed"),
+                )
                 st.plotly_chart(fig_ag, use_container_width=True)
             with ag2:
                 st.markdown("**Agent Recommendation Distribution**")
@@ -2357,21 +2766,35 @@ elif selected_page == "📈 Analytics":
                         _rec_rows.append({"Agent": aname, "Recommendation": rec, "Count": cnt})
                 if _rec_rows:
                     _rec_df = pd.DataFrame(_rec_rows)
-                    _pivot = _rec_df.pivot_table(index="Agent", columns="Recommendation",
-                                                  values="Count", fill_value=0, aggfunc="sum")
+                    _pivot = _rec_df.pivot_table(
+                        index="Agent", columns="Recommendation", values="Count", fill_value=0, aggfunc="sum"
+                    )
                     _rec_order = ["Strong Hire", "Hire", "Lean Hire", "No Hire"]
-                    _rec_colors = {"Strong Hire": "#10b981", "Hire": "#3b82f6", "Lean Hire": "#f59e0b", "No Hire": "#ef4444"}
+                    _rec_colors = {
+                        "Strong Hire": "#10b981",
+                        "Hire": "#3b82f6",
+                        "Lean Hire": "#f59e0b",
+                        "No Hire": "#ef4444",
+                    }
                     fig_rec = go.Figure()
                     for rec in _rec_order:
                         if rec in _pivot.columns:
-                            fig_rec.add_trace(go.Bar(
-                                y=_pivot.index, x=_pivot[rec], name=rec,
-                                orientation="h", marker_color=_rec_colors.get(rec, "#94a3b8"),
-                            ))
+                            fig_rec.add_trace(
+                                go.Bar(
+                                    y=_pivot.index,
+                                    x=_pivot[rec],
+                                    name=rec,
+                                    orientation="h",
+                                    marker_color=_rec_colors.get(rec, "#94a3b8"),
+                                )
+                            )
                     fig_rec.update_layout(
-                        barmode="stack", template="plotly_dark",
-                        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                        height=350, margin=dict(l=10, r=10, t=10, b=10),
+                        barmode="stack",
+                        template="plotly_dark",
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
+                        height=350,
+                        margin=dict(l=10, r=10, t=10, b=10),
                         yaxis=dict(autorange="reversed"),
                         legend=dict(orientation="h", y=-0.15, font=dict(size=10)),
                     )
@@ -2391,16 +2814,18 @@ elif selected_page == "📈 Analytics":
     if all_cands:
         cand_rows = []
         for c in all_cands:
-            cand_rows.append({
-                "Name": c["name"],
-                "Score": c["overall_score"],
-                "Grade": c["grade"],
-                "Rank": c["rank"],
-                "Experience": f"{c['experience_years']:.1f}y",
-                "Email": c["email"],
-                "JD": c.get("jd_title", ""),
-                "Date": (c.get("session_date") or c.get("scanned_at", ""))[:16],
-            })
+            cand_rows.append(
+                {
+                    "Name": c["name"],
+                    "Score": c["overall_score"],
+                    "Grade": c["grade"],
+                    "Rank": c["rank"],
+                    "Experience": f"{c['experience_years']:.1f}y",
+                    "Email": c["email"],
+                    "JD": c.get("jd_title", ""),
+                    "Date": (c.get("session_date") or c.get("scanned_at", ""))[:16],
+                }
+            )
         st.dataframe(pd.DataFrame(cand_rows), use_container_width=True, hide_index=True)
     else:
         _empty_state("📋", "No Candidate Data", "Run screenings to populate analytics.")
@@ -2410,17 +2835,18 @@ elif selected_page == "📈 Analytics":
 # PAGE: INTERVIEW PREP
 # =====================================================================
 elif selected_page == "❓ Interview Prep":
-    _hero("❓ Interview Questionnaire",
-          "Auto-generated questions based on skill gaps, agent evaluations & role requirements",
-          "DOCX + JSON EXPORT")
+    _hero(
+        "❓ Interview Questionnaire",
+        "Auto-generated questions based on skill gaps, agent evaluations & role requirements",
+        "DOCX + JSON EXPORT",
+    )
 
     questionnaires = st.session_state.questionnaires
 
     if not questionnaires:
         _empty_state("❓", "No Questionnaires", "Run a screening session to auto-generate interview questionnaires.")
     else:
-        sel_cand = st.selectbox("Select Candidate:", options=list(questionnaires.keys()),
-                                 key="interview_select")
+        sel_cand = st.selectbox("Select Candidate:", options=list(questionnaires.keys()), key="interview_select")
 
         if sel_cand and sel_cand in questionnaires:
             q = questionnaires[sel_cand]
@@ -2432,7 +2858,9 @@ elif selected_page == "❓ Interview Prep":
             with qm2:
                 st.markdown(_glass_metric(len(q.sections), "Sections"), unsafe_allow_html=True)
             with qm3:
-                st.markdown(_glass_metric(len(q.skill_gaps_addressed), "Skill Gaps", "to probe"), unsafe_allow_html=True)
+                st.markdown(
+                    _glass_metric(len(q.skill_gaps_addressed), "Skill Gaps", "to probe"), unsafe_allow_html=True
+                )
 
             st.markdown("")
 
@@ -2463,12 +2891,21 @@ elif selected_page == "❓ Interview Prep":
 
             with ec1:
                 export_data = {
-                    "candidate": q.candidate_name, "role": q.role_title,
-                    "generated_at": q.generated_at, "total_questions": q.total_questions,
+                    "candidate": q.candidate_name,
+                    "role": q.role_title,
+                    "generated_at": q.generated_at,
+                    "total_questions": q.total_questions,
                     "sections": {
-                        sec: [{"question": qq.question, "rationale": qq.rationale,
-                               "difficulty": qq.difficulty, "target_skill": qq.target_skill,
-                               "followup": qq.suggested_followup} for qq in qs]
+                        sec: [
+                            {
+                                "question": qq.question,
+                                "rationale": qq.rationale,
+                                "difficulty": qq.difficulty,
+                                "target_skill": qq.target_skill,
+                                "followup": qq.suggested_followup,
+                            }
+                            for qq in qs
+                        ]
                         for sec, qs in q.sections.items()
                     },
                 }

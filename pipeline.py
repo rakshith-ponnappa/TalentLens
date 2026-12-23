@@ -12,32 +12,32 @@ Features:
   - Audit log for every state change
   - Notes/tags per candidate per stage
 """
+
 from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Optional
-
 
 # ---------------------------------------------------------------------------
 # Pipeline stages
 # ---------------------------------------------------------------------------
 
+
 class Stage(str, Enum):
-    UPLOADED     = "uploaded"
-    PARSED       = "parsed"
-    SCORED       = "scored"
-    SHORTLISTED  = "shortlisted"
-    INTERVIEW    = "interview_scheduled"
-    INTERVIEWED  = "interviewed"
-    OFFER        = "offer_extended"
-    HIRED        = "hired"
-    REJECTED     = "rejected"
-    WITHDRAWN    = "withdrawn"
+    UPLOADED = "uploaded"
+    PARSED = "parsed"
+    SCORED = "scored"
+    SHORTLISTED = "shortlisted"
+    INTERVIEW = "interview_scheduled"
+    INTERVIEWED = "interviewed"
+    OFFER = "offer_extended"
+    HIRED = "hired"
+    REJECTED = "rejected"
+    WITHDRAWN = "withdrawn"
 
     @property
     def display(self) -> str:
@@ -51,31 +51,39 @@ class Stage(str, Enum):
     def order(self) -> int:
         """Ordinal for funnel ordering."""
         return {
-            Stage.UPLOADED: 0, Stage.PARSED: 1, Stage.SCORED: 2,
-            Stage.SHORTLISTED: 3, Stage.INTERVIEW: 4, Stage.INTERVIEWED: 5,
-            Stage.OFFER: 6, Stage.HIRED: 7, Stage.REJECTED: 8, Stage.WITHDRAWN: 9,
+            Stage.UPLOADED: 0,
+            Stage.PARSED: 1,
+            Stage.SCORED: 2,
+            Stage.SHORTLISTED: 3,
+            Stage.INTERVIEW: 4,
+            Stage.INTERVIEWED: 5,
+            Stage.OFFER: 6,
+            Stage.HIRED: 7,
+            Stage.REJECTED: 8,
+            Stage.WITHDRAWN: 9,
         }[self]
 
 
 # Valid transitions (from → allowed targets)
 _TRANSITIONS: dict[Stage, set[Stage]] = {
-    Stage.UPLOADED:    {Stage.PARSED, Stage.REJECTED, Stage.WITHDRAWN},
-    Stage.PARSED:      {Stage.SCORED, Stage.REJECTED, Stage.WITHDRAWN},
-    Stage.SCORED:      {Stage.SHORTLISTED, Stage.REJECTED, Stage.WITHDRAWN},
+    Stage.UPLOADED: {Stage.PARSED, Stage.REJECTED, Stage.WITHDRAWN},
+    Stage.PARSED: {Stage.SCORED, Stage.REJECTED, Stage.WITHDRAWN},
+    Stage.SCORED: {Stage.SHORTLISTED, Stage.REJECTED, Stage.WITHDRAWN},
     Stage.SHORTLISTED: {Stage.INTERVIEW, Stage.REJECTED, Stage.WITHDRAWN},
-    Stage.INTERVIEW:   {Stage.INTERVIEWED, Stage.REJECTED, Stage.WITHDRAWN},
+    Stage.INTERVIEW: {Stage.INTERVIEWED, Stage.REJECTED, Stage.WITHDRAWN},
     Stage.INTERVIEWED: {Stage.OFFER, Stage.REJECTED, Stage.WITHDRAWN},
-    Stage.OFFER:       {Stage.HIRED, Stage.REJECTED, Stage.WITHDRAWN},
+    Stage.OFFER: {Stage.HIRED, Stage.REJECTED, Stage.WITHDRAWN},
     # Terminal stages — no further transitions
-    Stage.HIRED:       set(),
-    Stage.REJECTED:    set(),
-    Stage.WITHDRAWN:   set(),
+    Stage.HIRED: set(),
+    Stage.REJECTED: set(),
+    Stage.WITHDRAWN: set(),
 }
 
 
 # ---------------------------------------------------------------------------
 # Data classes
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class PipelineCandidate:
@@ -119,7 +127,7 @@ class PipelineStats:
     active_candidates: int
     stage_counts: dict[str, int]
     funnel: list[FunnelMetrics]
-    conversion_rates: dict[str, float]   # "scored→shortlisted": 0.45
+    conversion_rates: dict[str, float]  # "scored→shortlisted": 0.45
     avg_time_to_hire_days: float
     rejection_rate: float
     top_rejection_stage: str
@@ -177,6 +185,7 @@ def _get_conn() -> sqlite3.Connection:
 # CRUD
 # ---------------------------------------------------------------------------
 
+
 def add_candidate(
     name: str,
     email: str = "",
@@ -194,8 +203,7 @@ def add_candidate(
         """INSERT INTO pipeline_candidates
            (session_id, name, email, source_file, current_stage, score, grade, tags, notes)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (session_id, name, email, source_file, stage.value, score, grade,
-         json.dumps(tags or []), notes),
+        (session_id, name, email, source_file, stage.value, score, grade, json.dumps(tags or []), notes),
     )
     conn.commit()
     cid = cur.lastrowid
@@ -308,6 +316,7 @@ def update_notes(candidate_id: int, notes: str) -> None:
 # Queries
 # ---------------------------------------------------------------------------
 
+
 def _row_to_candidate(row: sqlite3.Row) -> PipelineCandidate:
     return PipelineCandidate(
         id=row["id"],
@@ -361,10 +370,7 @@ def list_candidates(
     # Filter by tags in Python (JSON column)
     if tags:
         tag_set = set(t.lower() for t in tags)
-        candidates = [
-            c for c in candidates
-            if tag_set & set(t.lower() for t in c.tags)
-        ]
+        candidates = [c for c in candidates if tag_set & set(t.lower() for t in c.tags)]
 
     return candidates
 
@@ -378,9 +384,12 @@ def get_transitions(candidate_id: int) -> list[StageTransition]:
     conn.close()
     return [
         StageTransition(
-            id=r["id"], candidate_id=r["candidate_id"],
-            from_stage=r["from_stage"], to_stage=r["to_stage"],
-            changed_by=r["changed_by"], reason=r["reason"],
+            id=r["id"],
+            candidate_id=r["candidate_id"],
+            from_stage=r["from_stage"],
+            to_stage=r["to_stage"],
+            changed_by=r["changed_by"],
+            reason=r["reason"],
             timestamp=r["timestamp"],
         )
         for r in rows
@@ -390,6 +399,7 @@ def get_transitions(candidate_id: int) -> list[StageTransition]:
 # ---------------------------------------------------------------------------
 # Analytics
 # ---------------------------------------------------------------------------
+
 
 def get_pipeline_stats(session_id: int | None = None) -> PipelineStats:
     conn = _get_conn()
@@ -418,13 +428,15 @@ def get_pipeline_stats(session_id: int | None = None) -> PipelineStats:
             continue
         cnt = stage_counts.get(stage.value, 0)
         avg_s = next((r["avg_score"] for r in rows if r["current_stage"] == stage.value), 0.0)
-        funnel.append(FunnelMetrics(
-            stage=stage.display,
-            count=cnt,
-            pct_of_total=round(cnt / max(total, 1) * 100, 1),
-            avg_score=round(avg_s or 0, 1),
-            avg_days_in_stage=0.0,  # computed below
-        ))
+        funnel.append(
+            FunnelMetrics(
+                stage=stage.display,
+                count=cnt,
+                pct_of_total=round(cnt / max(total, 1) * 100, 1),
+                avg_score=round(avg_s or 0, 1),
+                avg_days_in_stage=0.0,  # computed below
+            )
+        )
 
     # Conversion rates between consecutive non-terminal stages
     conversion = {}
@@ -434,7 +446,7 @@ def get_pipeline_stats(session_id: int | None = None) -> PipelineStats:
         to_s = ordered[i + 1]
         from_count = stage_counts.get(from_s.value, 0)
         # "Made it past" = count in to_s or any later stage
-        later_stages = ordered[i + 1:]
+        later_stages = ordered[i + 1 :]
         later_count = sum(stage_counts.get(s.value, 0) for s in later_stages)
         # Also count terminal states that were reached from later stages
         later_count += stage_counts.get("hired", 0)

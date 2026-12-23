@@ -4,22 +4,21 @@ jd_analyzer.py  –  Parse a Job Description into a structured JDCriteria object
 Accepts plain text, PDF, or DOCX.
 Uses the LLM to extract criteria; falls back to keyword heuristics if LLM unavailable.
 """
+
 from __future__ import annotations
 
-import json
-import re
 import sys
 from pathlib import Path
 
-from config import Config, load_config
-from llm_client import call_llm_json, NoLLMKeyError
-from models import JDCriteria
 import heuristics
-
+from config import Config, load_config
+from llm_client import NoLLMKeyError, call_llm_json
+from models import JDCriteria
 
 # --------------------------------------------------------------------------
 # Public API
 # --------------------------------------------------------------------------
+
 
 def analyze_jd(source: str | Path, cfg: Config | None = None) -> JDCriteria:
     """
@@ -40,6 +39,7 @@ def analyze_jd(source: str | Path, cfg: Config | None = None) -> JDCriteria:
 # Text extraction
 # --------------------------------------------------------------------------
 
+
 def _extract_text(source: str | Path) -> str:
     p = Path(source) if isinstance(source, str) else source
     if p.exists():
@@ -56,10 +56,9 @@ def _extract_text(source: str | Path) -> str:
 def _read_pdf(path: Path) -> str:
     try:
         import pdfplumber
+
         with pdfplumber.open(path) as pdf:
-            return "\n".join(
-                page.extract_text() or "" for page in pdf.pages
-            )
+            return "\n".join(page.extract_text() or "" for page in pdf.pages)
     except ImportError:
         raise ImportError("Run: pip install pdfplumber")
 
@@ -67,6 +66,7 @@ def _read_pdf(path: Path) -> str:
 def _read_docx(path: Path) -> str:
     try:
         from docx import Document
+
         doc = Document(path)
         return "\n".join(p.text for p in doc.paragraphs)
     except ImportError:
@@ -125,6 +125,7 @@ def _parse_with_llm(text: str, cfg: Config) -> JDCriteria:
 # --------------------------------------------------------------------------
 # Heuristic fallback (no LLM)
 # --------------------------------------------------------------------------
+
 
 def _parse_heuristic(text: str) -> JDCriteria:
     """Pattern-based JD extraction – no API key required."""

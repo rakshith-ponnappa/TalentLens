@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """E2E test for the full pipeline with agents, history, and interview gen."""
+
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).parent))
 
+from agents import evaluate_candidate
 from config import load_config
+from history import get_all_sessions, get_stats_summary, save_session
+from interview_gen import generate_questionnaire
 from jd_analyzer import analyze_jd
 from resume_parser import parse_resume
-from scorer import score_candidate, rank_candidates, compute_skill_gap
-from agents import evaluate_candidate
-from history import save_session, get_all_sessions, get_stats_summary
-from interview_gen import generate_questionnaire
+from scorer import compute_skill_gap, rank_candidates, score_candidate
 
 cfg = load_config()
 

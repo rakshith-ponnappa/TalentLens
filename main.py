@@ -20,29 +20,27 @@ Usage examples:
   # Re-run verification only
   python main.py verify --resume r1.pdf
 """
+
 from __future__ import annotations
 
 import json
-import sys
 from datetime import datetime
 from pathlib import Path
 
 import typer
-from rich.console import Console
-from rich.prompt import Confirm, Prompt
 
 from config import load_config
 from jd_analyzer import analyze_jd
-from resume_parser import parse_resume, parse_resumes
-from scorer import score_candidate, rank_candidates
-from verifier import run_verification
 from report_generator import (
+    console,
+    export_json,
+    print_candidate_detail,
     print_jd_summary,
     print_rankings,
-    print_candidate_detail,
-    export_json,
-    console,
 )
+from resume_parser import parse_resume
+from scorer import rank_candidates, score_candidate
+from verifier import run_verification
 
 app = typer.Typer(
     name="resume-screener",
@@ -59,6 +57,7 @@ _OUTPUT_DIR.mkdir(exist_ok=True)
 # Session helpers
 # --------------------------------------------------------------------------
 
+
 def _save_jd_session(jd_path: str) -> None:
     _SESSION_FILE.write_text(json.dumps({"jd_path": str(jd_path)}))
 
@@ -72,6 +71,7 @@ def _load_jd_path() -> str | None:
 # --------------------------------------------------------------------------
 # Commands
 # --------------------------------------------------------------------------
+
 
 @app.command()
 def jd(
@@ -90,7 +90,7 @@ def jd(
     print_jd_summary(jd_criteria)
 
     _save_jd_session(source)
-    console.print(f"[dim]JD saved to session. Run `python main.py screen <resumes>` next.[/dim]")
+    console.print("[dim]JD saved to session. Run `python main.py screen <resumes>` next.[/dim]")
 
 
 @app.command()
@@ -137,7 +137,7 @@ def screen(
         for cand in candidates:
             with console.status(f"[dim]Verifying {cand.name}…[/dim]"):
                 verifications[cand.name] = run_verification(cand, cfg)
-    
+
     # Score
     scores = []
     for cand in candidates:

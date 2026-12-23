@@ -1,6 +1,7 @@
 """
 Page 4: Results & Rankings — Detailed candidate scores, drill-down, red flags.
 """
+
 from __future__ import annotations
 
 import sys
@@ -33,7 +34,11 @@ with col2:
 with col3:
     st.metric("Top Score", f"{scores[0].overall_score:.1f} ({scores[0].grade})" if scores else "—")
 with col4:
-    flagged = sum(1 for s in scores if red_flag_reports.get(s.candidate.name) and red_flag_reports[s.candidate.name].total_flags > 0)
+    flagged = sum(
+        1
+        for s in scores
+        if red_flag_reports.get(s.candidate.name) and red_flag_reports[s.candidate.name].total_flags > 0
+    )
     st.metric("Flagged", f"{flagged}/{len(scores)}")
 
 st.divider()
@@ -48,17 +53,19 @@ st.subheader("Rankings")
 rows = []
 for s in scores:
     rf = red_flag_reports.get(s.candidate.name)
-    rows.append({
-        "Rank": s.rank,
-        "Candidate": s.candidate.name,
-        "Score": f"{s.overall_score:.1f}",
-        "Grade": s.grade,
-        "Experience": f"{s.candidate.total_experience_years:.1f} yrs",
-        "Required Skills": f"{len(s.matched_required_skills)}/{len(s.matched_required_skills) + len(s.missing_required_skills)}",
-        "Trust": f"{s.verification.overall_trust_score:.0%}",
-        "Flags": rf.total_flags if rf else 0,
-        "Risk": rf.risk_level if rf else "—",
-    })
+    rows.append(
+        {
+            "Rank": s.rank,
+            "Candidate": s.candidate.name,
+            "Score": f"{s.overall_score:.1f}",
+            "Grade": s.grade,
+            "Experience": f"{s.candidate.total_experience_years:.1f} yrs",
+            "Required Skills": f"{len(s.matched_required_skills)}/{len(s.matched_required_skills) + len(s.missing_required_skills)}",
+            "Trust": f"{s.verification.overall_trust_score:.0%}",
+            "Flags": rf.total_flags if rf else 0,
+            "Risk": rf.risk_level if rf else "—",
+        }
+    )
 
 st.dataframe(
     rows,
@@ -157,7 +164,7 @@ if selected_name:
         st.markdown(f"**All Candidate Skills ({len(cand.skills)})**")
         skill_html = " ".join(
             f'<span style="display:inline-block;background:rgba(56,189,248,0.12);color:#38bdf8;'
-            f'border:1px solid rgba(56,189,248,0.25);padding:0.2rem 0.5rem;margin:0.15rem;'
+            f"border:1px solid rgba(56,189,248,0.25);padding:0.2rem 0.5rem;margin:0.15rem;"
             f'border-radius:6px;font-size:0.8rem">{sk}</span>'
             for sk in cand.skills
         )
@@ -227,7 +234,7 @@ if selected_name:
             risk_class = f"risk-{rf.risk_level}"
             st.markdown(
                 f'Risk: <span class="{risk_class}">{rf.risk_level.upper()}</span> '
-                f'({rf.risk_score:.0%} score) · {rf.total_flags} flag(s)',
+                f"({rf.risk_score:.0%} score) · {rf.total_flags} flag(s)",
                 unsafe_allow_html=True,
             )
 

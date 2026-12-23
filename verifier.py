@@ -9,14 +9,15 @@ verifier.py  –  Orchestrator that runs all verifications for a candidate:
   - Identity verification: email, education (Wikipedia-augmented), web presence
     (30+ platforms), and experience timeline analysis
 """
+
 from __future__ import annotations
 
-from models import CandidateProfile, VerificationResults
-from verifier_company import verify_companies
-from verifier_certs import verify_certs
-from verifier_linkedin import verify_linkedin, discover_linkedin
-from verifier_identity import verify_identity
 from config import Config, load_config
+from models import CandidateProfile, VerificationResults
+from verifier_certs import verify_certs
+from verifier_company import verify_companies
+from verifier_identity import verify_identity
+from verifier_linkedin import discover_linkedin, verify_linkedin
 
 
 def run_verification(
@@ -26,18 +27,14 @@ def run_verification(
     cfg = cfg or load_config()
 
     # --- Companies -------------------------------------------------------
-    company_names = list({
-        exp.company for exp in candidate.experience if exp.company.strip()
-    })
+    company_names = list({exp.company for exp in candidate.experience if exp.company.strip()})
     company_results = verify_companies(company_names, cfg.opencorporates_api_key)
 
     # --- Certifications --------------------------------------------------
     cert_results = verify_certs(candidate.certifications)
 
     # --- LinkedIn --------------------------------------------------------
-    has_linkedin = bool(
-        candidate.linkedin_url and "linkedin.com" in candidate.linkedin_url.lower()
-    )
+    has_linkedin = bool(candidate.linkedin_url and "linkedin.com" in candidate.linkedin_url.lower())
     if has_linkedin:
         li_result = verify_linkedin(candidate.linkedin_url, candidate.name)
     else:
@@ -94,10 +91,7 @@ def _compute_trust(companies, certs, linkedin, identity) -> float:
     # Certifications (registry + online verification)
     if certs:
         # Count both registry matches and online-verified certs
-        verified = sum(
-            1 for c in certs
-            if c.found_in_registry or (c.issuer and c.issuer != "Unknown")
-        ) / len(certs)
+        verified = sum(1 for c in certs if c.found_in_registry or (c.issuer and c.issuer != "Unknown")) / len(certs)
         scores.append(verified)
         weights.append(0.15)
 

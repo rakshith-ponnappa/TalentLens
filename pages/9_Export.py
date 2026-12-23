@@ -1,6 +1,7 @@
 """
 Page 9: Export Center — Multi-format report generation.
 """
+
 from __future__ import annotations
 
 import sys
@@ -29,9 +30,7 @@ jd = st.session_state.get("jd_criteria")
 # Export options
 # ---------------------------------------------------------------------------
 
-tab_single, tab_compare, tab_exec = st.tabs(
-    ["Single Candidate", "Comparative Report", "Executive Summary"]
-)
+tab_single, tab_compare, tab_exec = st.tabs(["Single Candidate", "Comparative Report", "Executive Summary"])
 
 SINGLE_FORMATS = ["md", "html", "json", "docx", "pdf"]
 COMPARE_FORMATS = ["md", "csv", "html", "json"]
@@ -96,7 +95,7 @@ with tab_compare:
     selected_names = st.multiselect(
         "Select candidates (2+)",
         names,
-        default=names[:min(3, len(names))],
+        default=names[: min(3, len(names))],
         key="export_compare_names",
     )
 

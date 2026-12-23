@@ -19,18 +19,17 @@ Note: LinkedIn actively limits scraping.  We only issue ONE HTTP GET per
 profile and do not follow authenticated paths.  This is read-only, public
 information retrieval consistent with fair use.
 """
+
 from __future__ import annotations
 
 import re
 import time
 from difflib import SequenceMatcher
-from urllib.parse import urlparse, quote_plus
 
 import requests
 from requests.exceptions import RequestException
 
 from models import LinkedInVerification
-
 
 _HEADERS = {
     "User-Agent": (
@@ -48,12 +47,18 @@ _TIMEOUT = 10
 # Public API
 # --------------------------------------------------------------------------
 
+
 def verify_linkedin(url: str, candidate_name: str = "") -> LinkedInVerification:
     if not url or "linkedin.com" not in url.lower():
         return LinkedInVerification(
-            url=url, url_resolves=False, profile_name="", headline="",
-            connections_label="", profile_completeness="Unknown",
-            authenticity_score=0.0, red_flags=["No LinkedIn URL provided"],
+            url=url,
+            url_resolves=False,
+            profile_name="",
+            headline="",
+            connections_label="",
+            profile_completeness="Unknown",
+            authenticity_score=0.0,
+            red_flags=["No LinkedIn URL provided"],
             notes="",
         )
 
@@ -62,9 +67,14 @@ def verify_linkedin(url: str, candidate_name: str = "") -> LinkedInVerification:
 
     if not resolves:
         return LinkedInVerification(
-            url=url, url_resolves=False, profile_name="", headline="",
-            connections_label="", profile_completeness="Unknown",
-            authenticity_score=0.2, red_flags=["Profile URL does not resolve"],
+            url=url,
+            url_resolves=False,
+            profile_name="",
+            headline="",
+            connections_label="",
+            profile_completeness="Unknown",
+            authenticity_score=0.2,
+            red_flags=["Profile URL does not resolve"],
             notes="LinkedIn returned non-200 or authwall redirect",
         )
 
@@ -72,7 +82,7 @@ def verify_linkedin(url: str, candidate_name: str = "") -> LinkedInVerification:
     profile_name = _extract_og("og:title", html) or _extract_meta("name", html)
     headline = _extract_og("og:description", html) or ""
     connections = _extract_connections(html)
-    has_photo = bool(re.search(r'og:image.*linkedin.*photo|profile-photo', html, re.I))
+    has_photo = bool(re.search(r"og:image.*linkedin.*photo|profile-photo", html, re.I))
 
     red_flags: list[str] = []
     score = 0.5  # base
@@ -134,6 +144,7 @@ def verify_linkedin(url: str, candidate_name: str = "") -> LinkedInVerification:
 # HTTP fetch
 # --------------------------------------------------------------------------
 
+
 def _fetch(url: str) -> tuple[str, str, bool]:
     try:
         resp = requests.get(url, headers=_HEADERS, timeout=_TIMEOUT, allow_redirects=True)
@@ -150,11 +161,16 @@ def _fetch(url: str) -> tuple[str, str, bool]:
 # Parsers
 # --------------------------------------------------------------------------
 
+
 def _extract_og(prop: str, html: str) -> str:
-    m = re.search(rf'<meta[^>]+property=["\']og:{re.escape(prop.split(":")[-1])}["\'][^>]+content=["\']([^"\']+)["\']', html, re.I)
+    m = re.search(
+        rf'<meta[^>]+property=["\']og:{re.escape(prop.split(":")[-1])}["\'][^>]+content=["\']([^"\']+)["\']', html, re.I
+    )
     if m:
         return m.group(1).strip()
-    m = re.search(rf'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:{re.escape(prop.split(":")[-1])}["\']', html, re.I)
+    m = re.search(
+        rf'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:{re.escape(prop.split(":")[-1])}["\']', html, re.I
+    )
     return m.group(1).strip() if m else ""
 
 
@@ -199,6 +215,7 @@ def _clean_headline(h: str) -> str:
 # LinkedIn Profile Discovery (no URL provided)
 # --------------------------------------------------------------------------
 
+
 def discover_linkedin(
     name: str,
     company: str = "",
@@ -221,8 +238,12 @@ def discover_linkedin(
     """
     if not name or name == "Unknown":
         return LinkedInVerification(
-            url="", url_resolves=False, profile_name="", headline="",
-            connections_label="", profile_completeness="Unknown",
+            url="",
+            url_resolves=False,
+            profile_name="",
+            headline="",
+            connections_label="",
+            profile_completeness="Unknown",
             authenticity_score=0.0,
             red_flags=["No name available to search LinkedIn"],
             notes="Discovery skipped – no candidate name",
@@ -284,9 +305,12 @@ def discover_linkedin(
 # Multi-strategy helpers
 # --------------------------------------------------------------------------
 
+
 def _try_slugs(
     slugs: list[str],
-    name: str, company: str, title: str,
+    name: str,
+    company: str,
+    title: str,
     method: str,
 ) -> LinkedInVerification | None:
     """Try a list of slugs, return first matching profile or None."""
@@ -301,7 +325,9 @@ def _try_slugs(
 
 def _try_urls(
     urls: list[str],
-    name: str, company: str, title: str,
+    name: str,
+    company: str,
+    title: str,
     method: str,
 ) -> LinkedInVerification | None:
     """Try a list of full LinkedIn URLs, return first match or None."""
@@ -315,7 +341,9 @@ def _try_urls(
 
 def _validate_profile(
     url: str,
-    name: str, company: str, title: str,
+    name: str,
+    company: str,
+    title: str,
     method: str,
 ) -> LinkedInVerification | None:
     """Fetch a URL, verify name match, return result or None."""
@@ -357,7 +385,7 @@ def _validate_profile(
         score += 0.1
         match_signals.append("Job title matches headline")
 
-    has_photo = bool(re.search(r'og:image.*linkedin.*photo|profile-photo', html, re.I))
+    has_photo = bool(re.search(r"og:image.*linkedin.*photo|profile-photo", html, re.I))
     if has_photo:
         score += 0.05
     else:
@@ -378,10 +406,7 @@ def _validate_profile(
         profile_completeness=completeness,
         authenticity_score=round(max(0.0, min(score, 1.0)), 2),
         red_flags=red_flags,
-        notes=(
-            f"DISCOVERED (no URL provided). Matched via: "
-            + "; ".join(match_signals)
-        ),
+        notes=("DISCOVERED (no URL provided). Matched via: " + "; ".join(match_signals)),
     )
 
 
@@ -389,8 +414,12 @@ def _validate_profile(
 # Google / Bing search for LinkedIn profiles
 # --------------------------------------------------------------------------
 
+
 def _google_search_linkedin(
-    name: str, company: str, email: str, phone: str,
+    name: str,
+    company: str,
+    email: str,
+    phone: str,
 ) -> list[str]:
     """
     Use Google/Bing to search for LinkedIn profiles using various identifiers.
@@ -422,13 +451,13 @@ def _google_search_linkedin(
 
 def _google_search_linkedin_by_phone(phone: str) -> list[str]:
     """Search for LinkedIn profiles by phone number."""
-    clean_phone = re.sub(r'[^\d+]', '', phone)
+    clean_phone = re.sub(r"[^\d+]", "", phone)
     if len(clean_phone) < 7:
         return []
     urls = _scrape_search_results(f'site:linkedin.com/in "{clean_phone}"')
     # Also try without country code
-    if clean_phone.startswith('+'):
-        bare = clean_phone.lstrip('+').lstrip('0')
+    if clean_phone.startswith("+"):
+        bare = clean_phone.lstrip("+").lstrip("0")
         if len(bare) >= 10:
             urls.extend(_scrape_search_results(f'site:linkedin.com/in "{bare[-10:]}"'))
     return list(dict.fromkeys(urls))[:3]
@@ -458,13 +487,13 @@ def _scrape_search_results(query: str) -> list[str]:
                 continue
             # Extract linkedin.com/in/ URLs from the page
             found = re.findall(
-                r'https?://(?:www\.)?linkedin\.com/in/([\w-]+)',
+                r"https?://(?:www\.)?linkedin\.com/in/([\w-]+)",
                 resp.text,
             )
             urls = []
             seen = set()
             for slug in found:
-                slug = slug.rstrip('-')
+                slug = slug.rstrip("-")
                 if slug not in seen and len(slug) > 2:
                     seen.add(slug)
                     urls.append(f"https://www.linkedin.com/in/{slug}/")
@@ -481,6 +510,7 @@ def _scrape_search_results(query: str) -> list[str]:
 # Email-to-slug derivation
 # --------------------------------------------------------------------------
 
+
 def _email_to_slugs(email: str) -> list[str]:
     """
     Derive likely LinkedIn slugs from an email address.
@@ -489,27 +519,27 @@ def _email_to_slugs(email: str) -> list[str]:
     flastname@company.com         →  flastname, f-lastname (if guessable)
     firstname_lastname@...        →  firstname-lastname
     """
-    if not email or '@' not in email:
+    if not email or "@" not in email:
         return []
 
-    username = email.split('@')[0].lower()
+    username = email.split("@")[0].lower()
     # Remove common suffixes like numbers
-    username = re.sub(r'\d+$', '', username)
+    username = re.sub(r"\d+$", "", username)
 
     slugs: list[str] = []
 
     # firstname.lastname or firstname_lastname pattern
-    if '.' in username or '_' in username:
-        parts = re.split(r'[._]', username)
+    if "." in username or "_" in username:
+        parts = re.split(r"[._]", username)
         parts = [p for p in parts if p]
         if len(parts) >= 2:
-            slugs.append('-'.join(parts))              # firstname-lastname
-            slugs.append(''.join(parts))               # firstnamelastname
-            slugs.append(f"{parts[0]}-{parts[-1]}")   # first-last
+            slugs.append("-".join(parts))  # firstname-lastname
+            slugs.append("".join(parts))  # firstnamelastname
+            slugs.append(f"{parts[0]}-{parts[-1]}")  # first-last
 
     # Raw username as slug
     if username and username not in slugs:
-        dash_version = username.replace('.', '-').replace('_', '-')
+        dash_version = username.replace(".", "-").replace("_", "-")
         if dash_version not in slugs:
             slugs.append(dash_version)
 
@@ -545,18 +575,18 @@ def _generate_slug_candidates(name: str) -> list[str]:
     last = parts[-1]
 
     slugs: list[str] = [
-        f"{first}-{last}",              # john-smith
-        f"{first}{last}",               # johnsmith
-        f"{first}-{last}-",             # john-smith- (LinkedIn sometimes adds trailing)
-        f"{first[0]}{last}",            # jsmith
-        f"{first}-{last[0]}",           # john-s
+        f"{first}-{last}",  # john-smith
+        f"{first}{last}",  # johnsmith
+        f"{first}-{last}-",  # john-smith- (LinkedIn sometimes adds trailing)
+        f"{first[0]}{last}",  # jsmith
+        f"{first}-{last[0]}",  # john-s
     ]
 
     # If middle name/initial present
     if len(parts) == 3:
         mid = parts[1]
-        slugs.insert(1, f"{first}-{mid}-{last}")   # john-m-smith
-        slugs.insert(2, f"{first}-{mid[0]}-{last}") # john-m-smith (initial)
+        slugs.insert(1, f"{first}-{mid}-{last}")  # john-m-smith
+        slugs.insert(2, f"{first}-{mid[0]}-{last}")  # john-m-smith (initial)
 
     # Common suffix patterns for duplicates
     for suffix in ["1", "2", "3", "a", "b"]:
@@ -572,7 +602,7 @@ def _fuzzy_title_match(title: str, headline: str) -> bool:
     if t in headline:
         return True
     # Key words check (at least 2 title words found)
-    title_words = set(re.findall(r'\b\w{3,}\b', t))
-    headline_words = set(re.findall(r'\b\w{3,}\b', headline))
+    title_words = set(re.findall(r"\b\w{3,}\b", t))
+    headline_words = set(re.findall(r"\b\w{3,}\b", headline))
     overlap = title_words & headline_words
     return len(overlap) >= min(2, len(title_words))

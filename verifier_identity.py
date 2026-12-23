@@ -32,14 +32,14 @@ Verification layers (all public data, no paid APIs required):
      - Claimed vs calculated years comparison
      - Plausibility checks
 """
+
 from __future__ import annotations
 
 import re
 import socket
 import time
-from datetime import date, datetime
+from datetime import date
 from difflib import SequenceMatcher
-from typing import Optional
 from urllib.parse import quote_plus
 
 import requests
@@ -47,13 +47,12 @@ from requests.exceptions import RequestException
 
 from models import (
     CandidateProfile,
-    EmailVerification,
     EducationVerification,
+    EmailVerification,
     ExperienceTimeline,
     IdentityVerification,
     WebPresenceCheck,
 )
-
 
 _HEADERS = {
     "User-Agent": (
@@ -74,11 +73,10 @@ _TIMEOUT = 8
 # PUBLIC API
 # ==========================================================================
 
+
 def verify_identity(candidate: CandidateProfile) -> IdentityVerification:
     """Run all non-LinkedIn verification checks and return an aggregate result."""
-    has_linkedin = bool(
-        candidate.linkedin_url and "linkedin.com" in candidate.linkedin_url.lower()
-    )
+    has_linkedin = bool(candidate.linkedin_url and "linkedin.com" in candidate.linkedin_url.lower())
 
     email_result = verify_email(candidate.email, candidate.experience)
     edu_results = verify_education(candidate.education)
@@ -116,28 +114,49 @@ def verify_identity(candidate: CandidateProfile) -> IdentityVerification:
 # ==========================================================================
 
 _PERSONAL_DOMAINS = {
-    "gmail.com", "yahoo.com", "yahoo.co.in", "hotmail.com", "outlook.com",
-    "live.com", "aol.com", "icloud.com", "me.com", "protonmail.com",
-    "proton.me", "mail.com", "zoho.com", "yandex.com", "gmx.com",
-    "fastmail.com", "tutanota.com",
+    "gmail.com",
+    "yahoo.com",
+    "yahoo.co.in",
+    "hotmail.com",
+    "outlook.com",
+    "live.com",
+    "aol.com",
+    "icloud.com",
+    "me.com",
+    "protonmail.com",
+    "proton.me",
+    "mail.com",
+    "zoho.com",
+    "yandex.com",
+    "gmx.com",
+    "fastmail.com",
+    "tutanota.com",
 }
 
 _DISPOSABLE_DOMAINS = {
-    "guerrillamail.com", "tempmail.com", "10minutemail.com", "throwaway.email",
-    "mailinator.com", "yopmail.com", "trashmail.com", "sharklasers.com",
-    "dispostable.com", "maildrop.cc", "temp-mail.org", "fakeinbox.com",
-    "tempail.com", "getnada.com",
+    "guerrillamail.com",
+    "tempmail.com",
+    "10minutemail.com",
+    "throwaway.email",
+    "mailinator.com",
+    "yopmail.com",
+    "trashmail.com",
+    "sharklasers.com",
+    "dispostable.com",
+    "maildrop.cc",
+    "temp-mail.org",
+    "fakeinbox.com",
+    "tempail.com",
+    "getnada.com",
 }
 
-_EMAIL_RE = re.compile(
-    r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$'
-)
+_EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$")
 
 
 def verify_email(
     email: str,
     experience: list | None = None,
-) -> Optional[EmailVerification]:
+) -> EmailVerification | None:
     """Verify email format, domain type, MX records, and employer match."""
     if not email or not email.strip():
         return None
@@ -146,9 +165,14 @@ def verify_email(
     format_valid = bool(_EMAIL_RE.match(email))
     if not format_valid:
         return EmailVerification(
-            address=email, format_valid=False, domain="", domain_type="Unknown",
-            domain_matches_employer=False, mx_record_exists=False,
-            deliverable="No", notes="Invalid email format",
+            address=email,
+            format_valid=False,
+            domain="",
+            domain_type="Unknown",
+            domain_matches_employer=False,
+            mx_record_exists=False,
+            deliverable="No",
+            notes="Invalid email format",
         )
 
     domain = email.split("@")[1]
@@ -183,9 +207,13 @@ def verify_email(
     deliverable = "Yes" if mx_exists and format_valid else ("Unknown" if format_valid else "No")
 
     return EmailVerification(
-        address=email, format_valid=format_valid, domain=domain,
-        domain_type=domain_type, domain_matches_employer=employer_match,
-        mx_record_exists=mx_exists, deliverable=deliverable,
+        address=email,
+        format_valid=format_valid,
+        domain=domain,
+        domain_type=domain_type,
+        domain_matches_employer=employer_match,
+        mx_record_exists=mx_exists,
+        deliverable=deliverable,
         notes="; ".join(notes_parts),
     )
 
@@ -193,6 +221,7 @@ def verify_email(
 def _check_mx(domain: str) -> bool:
     try:
         import dns.resolver
+
         answers = dns.resolver.resolve(domain, "MX")
         return len(answers) > 0
     except ImportError:
@@ -242,44 +271,119 @@ def _email_score(ev: EmailVerification) -> float:
 
 _KNOWN_INSTITUTIONS = {
     # US
-    "mit", "stanford", "harvard", "caltech", "yale", "princeton",
-    "columbia", "university of texas", "georgia tech", "carnegie mellon",
-    "university of michigan", "uc berkeley", "ucla", "purdue",
-    "university of illinois", "penn state", "ohio state", "uw madison",
-    "university of washington", "cornell", "nyu", "usc",
-    "university of florida", "virginia tech", "texas a&m",
-    "northeastern", "boston university", "drexel", "rutgers",
-    "university of maryland", "arizona state", "university of colorado",
+    "mit",
+    "stanford",
+    "harvard",
+    "caltech",
+    "yale",
+    "princeton",
+    "columbia",
+    "university of texas",
+    "georgia tech",
+    "carnegie mellon",
+    "university of michigan",
+    "uc berkeley",
+    "ucla",
+    "purdue",
+    "university of illinois",
+    "penn state",
+    "ohio state",
+    "uw madison",
+    "university of washington",
+    "cornell",
+    "nyu",
+    "usc",
+    "university of florida",
+    "virginia tech",
+    "texas a&m",
+    "northeastern",
+    "boston university",
+    "drexel",
+    "rutgers",
+    "university of maryland",
+    "arizona state",
+    "university of colorado",
     # Canada
-    "university of toronto", "university of waterloo", "mcgill",
-    "university of british columbia", "university of alberta",
+    "university of toronto",
+    "university of waterloo",
+    "mcgill",
+    "university of british columbia",
+    "university of alberta",
     # UK
-    "oxford", "cambridge", "imperial college", "eth zurich",
-    "university of london", "kings college", "university of edinburgh",
-    "university of manchester", "ucl", "university college london",
+    "oxford",
+    "cambridge",
+    "imperial college",
+    "eth zurich",
+    "university of london",
+    "kings college",
+    "university of edinburgh",
+    "university of manchester",
+    "ucl",
+    "university college london",
     # India - IITs
-    "iit", "iit bombay", "iit delhi", "iit madras", "iit kanpur",
-    "iit kharagpur", "iit roorkee", "iit guwahati", "iit hyderabad",
+    "iit",
+    "iit bombay",
+    "iit delhi",
+    "iit madras",
+    "iit kanpur",
+    "iit kharagpur",
+    "iit roorkee",
+    "iit guwahati",
+    "iit hyderabad",
     # India - NITs
-    "nit", "nit trichy", "nit warangal", "nit surathkal", "nit calicut",
+    "nit",
+    "nit trichy",
+    "nit warangal",
+    "nit surathkal",
+    "nit calicut",
     # India - Other top
-    "bits pilani", "iisc", "anna university", "university of mumbai",
-    "delhi university", "vtu", "jntu", "osmania university",
-    "bangalore university", "madras university", "calcutta university",
-    "university of pune", "savitribai phule", "mumbai university",
-    "amity university", "srm university", "manipal", "vit",
-    "lovely professional", "chandigarh university", "thapar",
-    "psg college", "coimbatore institute", "sastra", "karunya",
-    "college of engineering", "institute of technology",
-    "engineering", "polytechnic", "technology",
+    "bits pilani",
+    "iisc",
+    "anna university",
+    "university of mumbai",
+    "delhi university",
+    "vtu",
+    "jntu",
+    "osmania university",
+    "bangalore university",
+    "madras university",
+    "calcutta university",
+    "university of pune",
+    "savitribai phule",
+    "mumbai university",
+    "amity university",
+    "srm university",
+    "manipal",
+    "vit",
+    "lovely professional",
+    "chandigarh university",
+    "thapar",
+    "psg college",
+    "coimbatore institute",
+    "sastra",
+    "karunya",
+    "college of engineering",
+    "institute of technology",
+    "engineering",
+    "polytechnic",
+    "technology",
     # Australia
-    "university of sydney", "university of melbourne",
-    "monash university", "unsw", "anu",
+    "university of sydney",
+    "university of melbourne",
+    "monash university",
+    "unsw",
+    "anu",
     # Singapore
-    "nus", "ntu singapore", "nanyang",
+    "nus",
+    "ntu singapore",
+    "nanyang",
     # Europe
-    "tu munich", "rwth aachen", "tu berlin",
-    "university of amsterdam", "delft", "epfl",
+    "tu munich",
+    "rwth aachen",
+    "tu berlin",
+    "university of amsterdam",
+    "delft",
+    "epfl",
     # Middle East
     "american university",
 }
@@ -290,12 +394,15 @@ def verify_education(education: list) -> list[EducationVerification]:
     for edu in education:
         institution = edu.institution.strip()
         if not institution or institution == "Unknown":
-            results.append(EducationVerification(
-                institution=institution or "(not provided)",
-                found_online=False, source="",
-                degree_programs_plausible=False,
-                notes="No institution name provided",
-            ))
+            results.append(
+                EducationVerification(
+                    institution=institution or "(not provided)",
+                    found_online=False,
+                    source="",
+                    degree_programs_plausible=False,
+                    notes="No institution name provided",
+                )
+            )
             continue
 
         inst_lower = institution.lower()
@@ -310,13 +417,15 @@ def verify_education(education: list) -> list[EducationVerification]:
 
         source = "Known registry" if any(k in inst_lower for k in _KNOWN_INSTITUTIONS) else "Web lookup"
 
-        results.append(EducationVerification(
-            institution=institution,
-            found_online=known,
-            source=source if known else "Not found",
-            degree_programs_plausible=True,
-            notes=f"Institution {'verified' if known else 'not confirmed'} via {source.lower()}",
-        ))
+        results.append(
+            EducationVerification(
+                institution=institution,
+                found_online=known,
+                source=source if known else "Not found",
+                degree_programs_plausible=True,
+                notes=f"Institution {'verified' if known else 'not confirmed'} via {source.lower()}",
+            )
+        )
 
     return results
 
@@ -348,11 +457,14 @@ def _check_institution_wikipedia(name: str) -> bool:
         resp = requests.get(
             "https://en.wikipedia.org/w/api.php",
             params={
-                "action": "query", "list": "search",
+                "action": "query",
+                "list": "search",
                 "srsearch": f"{name} university OR college OR institute",
-                "srlimit": 3, "format": "json",
+                "srlimit": 3,
+                "format": "json",
             },
-            headers=_API_HEADERS, timeout=_TIMEOUT,
+            headers=_API_HEADERS,
+            timeout=_TIMEOUT,
         )
         resp.raise_for_status()
         hits = resp.json().get("query", {}).get("search", [])
@@ -369,11 +481,12 @@ def _check_institution_wikipedia(name: str) -> bool:
 # 3. WEB PRESENCE CHECK (30+ platforms)
 # ==========================================================================
 
+
 def verify_web_presence(
     name: str,
     experience: list | None = None,
     github_url: str = "",
-) -> Optional[WebPresenceCheck]:
+) -> WebPresenceCheck | None:
     """Search for the candidate's digital footprint across 30+ platforms."""
     if not name or name == "Unknown":
         return None
@@ -617,9 +730,7 @@ def verify_web_presence(
         if cooccurrence:
             score += 0.15
         else:
-            red_flags.append(
-                f"Could not verify '{name}' worked at '{most_recent_company}' via web search"
-            )
+            red_flags.append(f"Could not verify '{name}' worked at '{most_recent_company}' via web search")
 
     # No digital footprint at all
     if not profiles_found and not cooccurrence:
@@ -654,6 +765,7 @@ def verify_web_presence(
 
 
 # ---------- Platform-specific helpers ----------
+
 
 def _check_github(name_slug: str, name_nospace: str, github_url: str) -> dict:
     """Check GitHub using the public API for richer data."""
@@ -702,7 +814,9 @@ def _check_npm_author(name_slug: str, name_nospace: str) -> str | None:
         try:
             resp = requests.get(
                 f"https://www.npmjs.com/~{slug}",
-                headers=_HEADERS, timeout=_TIMEOUT, allow_redirects=True,
+                headers=_HEADERS,
+                timeout=_TIMEOUT,
+                allow_redirects=True,
             )
             if resp.status_code == 200 and "npmjs.com/~" in resp.url:
                 return f"https://www.npmjs.com/~{slug}"
@@ -717,7 +831,9 @@ def _check_pypi_author(name_slug: str, name_nospace: str) -> str | None:
         try:
             resp = requests.get(
                 f"https://pypi.org/user/{slug}/",
-                headers=_HEADERS, timeout=_TIMEOUT, allow_redirects=True,
+                headers=_HEADERS,
+                timeout=_TIMEOUT,
+                allow_redirects=True,
             )
             if resp.status_code == 200 and "pypi.org/user/" in resp.url:
                 return f"https://pypi.org/user/{slug}"
@@ -731,7 +847,8 @@ def _check_google_scholar(name: str) -> str | None:
     try:
         resp = requests.get(
             f"https://scholar.google.com/citations?view_op=search_authors&mauthors={quote_plus(name)}",
-            headers=_HEADERS, timeout=_TIMEOUT,
+            headers=_HEADERS,
+            timeout=_TIMEOUT,
         )
         if resp.status_code == 200:
             m = re.search(r'href="(/citations\?user=[^"]+)"', resp.text)
@@ -769,13 +886,19 @@ def _check_orcid(name: str) -> str | None:
 def _check_personal_website(name_slug: str, name_nospace: str, first_name: str) -> str | None:
     """Check if the person has a personal website."""
     for domain in [
-        f"{name_slug}.com", f"{name_slug}.dev", f"{name_slug}.io",
-        f"{name_slug}.me", f"{name_nospace}.com", f"{name_nospace}.dev",
+        f"{name_slug}.com",
+        f"{name_slug}.dev",
+        f"{name_slug}.io",
+        f"{name_slug}.me",
+        f"{name_nospace}.com",
+        f"{name_nospace}.dev",
     ]:
         try:
             resp = requests.head(
                 f"https://{domain}",
-                headers=_HEADERS, timeout=6, allow_redirects=True,
+                headers=_HEADERS,
+                timeout=6,
+                allow_redirects=True,
             )
             if resp.status_code < 400:
                 return f"https://{domain}"
@@ -791,8 +914,12 @@ def _check_profile_url(url: str, first_name: str) -> bool:
         if resp.status_code == 200:
             lower_text = resp.text.lower()
             not_found_signals = [
-                "page not found", "404", "user not found", "doesn't exist",
-                "no user found", "this page is no longer available",
+                "page not found",
+                "404",
+                "user not found",
+                "doesn't exist",
+                "no user found",
+                "this page is no longer available",
             ]
             for signal in not_found_signals:
                 if signal in lower_text[:2000]:
@@ -819,7 +946,8 @@ def _check_name_company_web(name: str, company: str) -> bool:
         resp = requests.get(
             "https://html.duckduckgo.com/html/",
             params={"q": f'"{name}" "{company}"'},
-            headers=_HEADERS, timeout=_TIMEOUT,
+            headers=_HEADERS,
+            timeout=_TIMEOUT,
         )
         if resp.status_code == 200:
             hits = len(re.findall(r'class="result__a"', resp.text))
@@ -856,20 +984,37 @@ def _count_platforms(urls: list[str]) -> int:
 # ==========================================================================
 
 _MONTH_MAP = {
-    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
-    "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
-    "january": 1, "february": 2, "march": 3, "april": 4,
-    "june": 6, "july": 7, "august": 8, "september": 9,
-    "october": 10, "november": 11, "december": 12,
+    "jan": 1,
+    "feb": 2,
+    "mar": 3,
+    "apr": 4,
+    "may": 5,
+    "jun": 6,
+    "jul": 7,
+    "aug": 8,
+    "sep": 9,
+    "oct": 10,
+    "nov": 11,
+    "dec": 12,
+    "january": 1,
+    "february": 2,
+    "march": 3,
+    "april": 4,
+    "june": 6,
+    "july": 7,
+    "august": 8,
+    "september": 9,
+    "october": 10,
+    "november": 11,
+    "december": 12,
 }
 
 
-def _parse_date(s: str, is_end: bool = False) -> Optional[date]:
+def _parse_date(s: str, is_end: bool = False) -> date | None:
     if not s:
         return None
     s = s.strip().lower()
-    if s in ("present", "current", "now", "till date", "till now",
-             "ongoing", "to date", "currently"):
+    if s in ("present", "current", "now", "till date", "till now", "ongoing", "to date", "currently"):
         return date.today()
 
     m = re.match(r"(\d{4})-(\d{1,2})$", s)
@@ -903,12 +1048,17 @@ def _parse_date(s: str, is_end: bool = False) -> Optional[date]:
 def verify_timeline(
     experience: list,
     claimed_total_years: float,
-) -> Optional[ExperienceTimeline]:
+) -> ExperienceTimeline | None:
     if not experience:
         return ExperienceTimeline(
-            has_gaps=False, gap_details=[], has_overlaps=False, overlap_details=[],
-            total_claimed_years=claimed_total_years, calculated_years=0.0,
-            timeline_plausible=False, notes="No experience entries to analyze",
+            has_gaps=False,
+            gap_details=[],
+            has_overlaps=False,
+            overlap_details=[],
+            total_claimed_years=claimed_total_years,
+            calculated_years=0.0,
+            timeline_plausible=False,
+            notes="No experience entries to analyze",
         )
 
     intervals: list[tuple[date, date, str]] = []
@@ -927,9 +1077,14 @@ def verify_timeline(
 
     if not intervals:
         return ExperienceTimeline(
-            has_gaps=False, gap_details=[], has_overlaps=False, overlap_details=[],
-            total_claimed_years=claimed_total_years, calculated_years=0.0,
-            timeline_plausible=True, notes="Could not parse experience dates",
+            has_gaps=False,
+            gap_details=[],
+            has_overlaps=False,
+            overlap_details=[],
+            total_claimed_years=claimed_total_years,
+            calculated_years=0.0,
+            timeline_plausible=True,
+            notes="Could not parse experience dates",
         )
 
     intervals.sort(key=lambda x: x[0])
@@ -940,10 +1095,7 @@ def verify_timeline(
         next_start, _, _ = intervals[i + 1]
         gap_months = (next_start.year - prev_end.year) * 12 + (next_start.month - prev_end.month)
         if gap_months > 6:
-            gaps.append(
-                f"Gap: {prev_end.strftime('%b %Y')} - {next_start.strftime('%b %Y')} "
-                f"({gap_months} months)"
-            )
+            gaps.append(f"Gap: {prev_end.strftime('%b %Y')} - {next_start.strftime('%b %Y')} ({gap_months} months)")
 
     overlaps: list[str] = []
     for i in range(len(intervals) - 1):
@@ -971,17 +1123,20 @@ def verify_timeline(
         notes_parts.append(f"Earliest job starts in {earliest_start.year} - verify")
     if year_diff > 2.0:
         notes_parts.append(
-            f"Claimed {claimed_total_years} yrs vs calculated {calc_years} yrs "
-            f"(diff: {year_diff:.1f} yrs)"
+            f"Claimed {claimed_total_years} yrs vs calculated {calc_years} yrs (diff: {year_diff:.1f} yrs)"
         )
     if not notes_parts:
         notes_parts.append("Timeline looks consistent")
 
     return ExperienceTimeline(
-        has_gaps=bool(gaps), gap_details=gaps,
-        has_overlaps=bool(overlaps), overlap_details=overlaps,
-        total_claimed_years=claimed_total_years, calculated_years=calc_years,
-        timeline_plausible=plausible, notes="; ".join(notes_parts),
+        has_gaps=bool(gaps),
+        gap_details=gaps,
+        has_overlaps=bool(overlaps),
+        overlap_details=overlaps,
+        total_claimed_years=claimed_total_years,
+        calculated_years=calc_years,
+        timeline_plausible=plausible,
+        notes="; ".join(notes_parts),
     )
 
 

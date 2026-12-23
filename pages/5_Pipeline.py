@@ -1,11 +1,12 @@
 """
 Page 5: Candidate Pipeline — Visual pipeline management with stage transitions.
 """
+
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
 
 import streamlit as st
 
@@ -13,10 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from pipeline import (
     Stage,
-    list_candidates,
-    transition,
     get_pipeline_stats,
     get_stage_distribution,
+    list_candidates,
+    transition,
 )
 
 st.header("📊 Candidate Pipeline")
@@ -57,9 +58,16 @@ try:
 
         max_count = max(stage_dist.values()) if stage_dist else 1
         stage_colors = {
-            "UPLOADED": "#94a3b8", "PARSED": "#64748b", "SCORED": "#38bdf8",
-            "SHORTLISTED": "#a78bfa", "INTERVIEW": "#f59e0b", "INTERVIEWED": "#fb923c",
-            "OFFER": "#22c55e", "HIRED": "#10b981", "REJECTED": "#ef4444", "WITHDRAWN": "#6b7280",
+            "UPLOADED": "#94a3b8",
+            "PARSED": "#64748b",
+            "SCORED": "#38bdf8",
+            "SHORTLISTED": "#a78bfa",
+            "INTERVIEW": "#f59e0b",
+            "INTERVIEWED": "#fb923c",
+            "OFFER": "#22c55e",
+            "HIRED": "#10b981",
+            "REJECTED": "#ef4444",
+            "WITHDRAWN": "#6b7280",
         }
 
         for stage_name, count in stage_dist.items():
@@ -106,15 +114,18 @@ stage_cols = st.columns(len(active_stages))
 for col, stage_name in zip(stage_cols, active_stages):
     with col:
         stage_color = {
-            "SCORED": "#38bdf8", "SHORTLISTED": "#a78bfa",
-            "INTERVIEW": "#f59e0b", "INTERVIEWED": "#fb923c", "OFFER": "#22c55e",
+            "SCORED": "#38bdf8",
+            "SHORTLISTED": "#a78bfa",
+            "INTERVIEW": "#f59e0b",
+            "INTERVIEWED": "#fb923c",
+            "OFFER": "#22c55e",
         }.get(stage_name, "#64748b")
 
         items = by_stage.get(stage_name, [])
         st.markdown(
             f'<div style="text-align:center;color:{stage_color};font-weight:700;'
             f'border-bottom:2px solid {stage_color};padding-bottom:4px;margin-bottom:8px">'
-            f'{stage_name} ({len(items)})</div>',
+            f"{stage_name} ({len(items)})</div>",
             unsafe_allow_html=True,
         )
 
@@ -125,7 +136,7 @@ for col, stage_name in zip(stage_cols, active_stages):
                 f'border-radius:8px;padding:0.5rem;margin-bottom:6px">'
                 f'<div style="font-weight:600;font-size:0.85rem">{item.name}</div>'
                 f'<div style="font-size:0.75rem;color:#94a3b8">Score: {score_str}</div>'
-                f'</div>',
+                f"</div>",
                 unsafe_allow_html=True,
             )
 

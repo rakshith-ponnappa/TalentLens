@@ -1,6 +1,7 @@
 """
 Page 3: Screening — Upload resumes, run scoring + verification + red flags.
 """
+
 from __future__ import annotations
 
 import sys
@@ -11,11 +12,11 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from config import load_config
-from resume_parser import parse_resume
-from scorer import score_candidate, rank_candidates
-from verifier import run_verification
+from pipeline import Stage, add_candidate
 from red_flags import detect_red_flags
-from pipeline import add_candidate, Stage
+from resume_parser import parse_resume
+from scorer import rank_candidates, score_candidate
+from verifier import run_verification
 
 st.header("🔬 Resume Screening")
 
@@ -39,11 +40,13 @@ uploaded_files = st.file_uploader(
 
 col_opts1, col_opts2 = st.columns(2)
 with col_opts1:
-    run_verification_flag = st.checkbox("Run background verification", value=False,
-                                         help="Verify companies, certs, LinkedIn, identity (slower)")
+    run_verification_flag = st.checkbox(
+        "Run background verification", value=False, help="Verify companies, certs, LinkedIn, identity (slower)"
+    )
 with col_opts2:
-    run_red_flags_flag = st.checkbox("Run red flag detection", value=True,
-                                      help="Detect employment gaps, job hopping, title inflation")
+    run_red_flags_flag = st.checkbox(
+        "Run red flag detection", value=True, help="Detect employment gaps, job hopping, title inflation"
+    )
 
 # ---------------------------------------------------------------------------
 # Run screening
@@ -114,7 +117,9 @@ if st.button("🚀 Screen All Resumes", type="primary", use_container_width=True
         pid = st.session_state.get("pipeline_ids", {}).get(candidate.name)
         if pid:
             try:
-                from pipeline import update_score, transition as pipe_transition
+                from pipeline import transition as pipe_transition
+                from pipeline import update_score
+
                 update_score(pid, score.overall_score, score.grade)
                 pipe_transition(pid, Stage.SCORED)
             except Exception:
@@ -138,8 +143,13 @@ if st.button("🚀 Screen All Resumes", type="primary", use_container_width=True
 
     for s in ranked[:5]:
         grade_colors = {
-            "A+": "🟢", "A": "🟢", "B+": "🔵", "B": "🔵",
-            "C": "🟡", "D": "🟠", "F": "🔴",
+            "A+": "🟢",
+            "A": "🟢",
+            "B+": "🔵",
+            "B": "🔵",
+            "C": "🟡",
+            "D": "🟠",
+            "F": "🔴",
         }
         icon = grade_colors.get(s.grade, "⚪")
         rf = red_flag_reports.get(s.candidate.name)

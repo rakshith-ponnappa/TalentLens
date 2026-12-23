@@ -1,6 +1,7 @@
 """
 Page 7: Agent Panel — Run and display all 11 specialist agent evaluations.
 """
+
 from __future__ import annotations
 
 import sys
@@ -10,7 +11,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from agents import evaluate_candidate, AGENT_CATALOGUE
+from agents import AGENT_CATALOGUE, evaluate_candidate
 
 st.header("🤖 Agent Panel")
 
@@ -61,7 +62,7 @@ if st.button("🚀 Run All Agents", type="primary") or cache_key in st.session_s
         st.markdown(
             f'<div style="text-align:center">'
             f'<span class="grade-badge {grade_class}" style="font-size:2rem">{consensus.consensus_grade}</span>'
-            f'</div>',
+            f"</div>",
             unsafe_allow_html=True,
         )
         st.caption("Consensus Grade")
@@ -105,7 +106,7 @@ if st.button("🚀 Run All Agents", type="primary") or cache_key in st.session_s
                     f'<div style="font-size:0.85rem;font-weight:700;margin:0.2rem 0">{ev.agent_name}</div>'
                     f'<div style="font-size:1.5rem;font-weight:800;color:{color}">{score_val:.0f}</div>'
                     f'<div style="font-size:0.7rem;color:#64748b">{ev.recommendation}</div>'
-                    f'</div>',
+                    f"</div>",
                     unsafe_allow_html=True,
                 )
 

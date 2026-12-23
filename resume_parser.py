@@ -5,21 +5,21 @@ Two-stage:
   1. Raw text extraction
   2. LLM-based structured data extraction
 """
+
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
 
-from config import Config, load_config
-from llm_client import call_llm_json, NoLLMKeyError
-from models import CandidateProfile, ExperienceEntry, EducationEntry
 import heuristics
-
+from config import Config, load_config
+from llm_client import NoLLMKeyError, call_llm_json
+from models import CandidateProfile, EducationEntry, ExperienceEntry
 
 # --------------------------------------------------------------------------
 # Public API
 # --------------------------------------------------------------------------
+
 
 def parse_resume(source: str | Path, cfg: Config | None = None) -> CandidateProfile:
     """
@@ -53,6 +53,7 @@ def parse_resumes(paths: list[str | Path], cfg: Config | None = None) -> list[Ca
 # Text extraction (same helpers as jd_analyzer)
 # --------------------------------------------------------------------------
 
+
 def _extract_text(source: str | Path) -> str:
     p = Path(source) if isinstance(source, str) else source
     if p.exists():
@@ -68,6 +69,7 @@ def _extract_text(source: str | Path) -> str:
 def _read_pdf(path: Path) -> str:
     try:
         import pdfplumber
+
         with pdfplumber.open(path) as pdf:
             return "\n".join(page.extract_text() or "" for page in pdf.pages)
     except ImportError:
@@ -77,6 +79,7 @@ def _read_pdf(path: Path) -> str:
 def _read_docx(path: Path) -> str:
     try:
         from docx import Document
+
         doc = Document(path)
         parts: list[str] = []
         # Extract text from tables first (name/contact often in header tables)
@@ -189,9 +192,10 @@ def _parse_with_llm(text: str, source_file: str, cfg: Config) -> CandidateProfil
 # Heuristic fallback (no LLM)
 # --------------------------------------------------------------------------
 
+
 def _parse_heuristic(text: str, source_file: str) -> CandidateProfile:
     """Pattern-based resume extraction – no API key required."""
-    lines = [ln.strip() for ln in text.split('\n') if ln.strip()]
+    lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
 
     email = heuristics.extract_email(text)
     phone = heuristics.extract_phone(text)

@@ -1,10 +1,12 @@
 """Test identity verification with and without LinkedIn."""
+
 import os
+
 os.environ["OPENAI_API_KEY"] = ""
 os.environ["ANTHROPIC_API_KEY"] = ""
 
-from models import CandidateProfile, ExperienceEntry, EducationEntry
-from verifier_identity import verify_identity, verify_email, verify_timeline
+from models import CandidateProfile, EducationEntry, ExperienceEntry
+from verifier_identity import verify_email, verify_identity, verify_timeline
 
 # --- Candidate WITHOUT LinkedIn ---
 candidate_no_li = CandidateProfile(

@@ -1,11 +1,13 @@
 """
 Page 1: Welcome — Dashboard overview and quick stats.
 """
+
 import streamlit as st
 
 st.header("Welcome to TalentLens Pro")
 
-st.markdown("""
+st.markdown(
+    """
 <div style="padding: 2rem; background: linear-gradient(135deg, rgba(56,189,248,0.1), rgba(167,139,250,0.1));
             border: 1px solid rgba(56,189,248,0.2); border-radius: 16px; margin-bottom: 2rem;">
     <h2 style="margin:0 0 0.5rem">What's New in v3.0</h2>
@@ -19,7 +21,9 @@ st.markdown("""
         <li><strong>Executive Summaries</strong> — 1-page hiring manager reports</li>
     </ul>
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 # Show pipeline overview if data exists
 if "scored_candidates" in st.session_state:

@@ -5,14 +5,12 @@ Stores every screening session with all candidate data, scores, agent
 evaluations, and verification results so the collective dashboard can show
 historical trends sorted by date / month / year.
 """
+
 from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import asdict
-from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 from models import CandidateScore, JDCriteria
 
@@ -112,10 +110,11 @@ def _migrate(conn: sqlite3.Connection) -> None:
 # Write operations
 # ---------------------------------------------------------------------------
 
+
 def save_session(
     jd: JDCriteria,
     scores: list[CandidateScore],
-    agent_results: Optional[dict] = None,
+    agent_results: dict | None = None,
 ) -> int:
     """Save a complete screening session. Returns session_id."""
     conn = _get_conn()
@@ -194,24 +193,21 @@ def save_session(
 # Read operations
 # ---------------------------------------------------------------------------
 
+
 def get_all_sessions() -> list[dict]:
     """Return all sessions, newest first."""
     conn = _get_conn()
     try:
-        rows = conn.execute(
-            "SELECT * FROM sessions ORDER BY created_at DESC"
-        ).fetchall()
+        rows = conn.execute("SELECT * FROM sessions ORDER BY created_at DESC").fetchall()
         return [dict(r) for r in rows]
     finally:
         conn.close()
 
 
-def get_session(session_id: int) -> Optional[dict]:
+def get_session(session_id: int) -> dict | None:
     conn = _get_conn()
     try:
-        row = conn.execute(
-            "SELECT * FROM sessions WHERE id = ?", (session_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
         return dict(row) if row else None
     finally:
         conn.close()
@@ -228,9 +224,18 @@ def get_candidates_for_session(session_id: int) -> list[dict]:
         for r in rows:
             d = dict(r)
             # Parse JSON fields
-            for key in ("skills", "education", "certifications", "breakdown",
-                        "matched_required", "missing_required", "matched_preferred",
-                        "verification", "agent_consensus", "experience_json"):
+            for key in (
+                "skills",
+                "education",
+                "certifications",
+                "breakdown",
+                "matched_required",
+                "missing_required",
+                "matched_preferred",
+                "verification",
+                "agent_consensus",
+                "experience_json",
+            ):
                 try:
                     d[key] = json.loads(d[key])
                 except (json.JSONDecodeError, TypeError):
@@ -254,9 +259,18 @@ def get_all_candidates() -> list[dict]:
         result = []
         for r in rows:
             d = dict(r)
-            for key in ("skills", "education", "certifications", "breakdown",
-                        "matched_required", "missing_required", "matched_preferred",
-                        "verification", "agent_consensus", "experience_json"):
+            for key in (
+                "skills",
+                "education",
+                "certifications",
+                "breakdown",
+                "matched_required",
+                "missing_required",
+                "matched_preferred",
+                "verification",
+                "agent_consensus",
+                "experience_json",
+            ):
                 try:
                     d[key] = json.loads(d[key])
                 except (json.JSONDecodeError, TypeError):
@@ -327,9 +341,18 @@ def get_candidate_history(name: str) -> list[dict]:
         result = []
         for r in rows:
             d = dict(r)
-            for key in ("skills", "education", "certifications", "breakdown",
-                        "matched_required", "missing_required", "matched_preferred",
-                        "verification", "agent_consensus", "experience_json"):
+            for key in (
+                "skills",
+                "education",
+                "certifications",
+                "breakdown",
+                "matched_required",
+                "missing_required",
+                "matched_preferred",
+                "verification",
+                "agent_consensus",
+                "experience_json",
+            ):
                 try:
                     d[key] = json.loads(d[key])
                 except (json.JSONDecodeError, TypeError):
@@ -374,9 +397,7 @@ def get_stats_summary() -> dict:
             monthly.append(dict(row))
 
         # Pass-through rates
-        hire_count = conn.execute(
-            "SELECT COUNT(*) FROM candidates WHERE overall_score >= 70"
-        ).fetchone()[0]
+        hire_count = conn.execute("SELECT COUNT(*) FROM candidates WHERE overall_score >= 70").fetchone()[0]
         pass_rate = round(hire_count / max(cand_count, 1) * 100, 1)
 
         # Top skills demanded (from sessions JD data)
@@ -446,10 +467,12 @@ def delete_session(session_id: int) -> bool:
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _safe_asdict(obj) -> dict:
     """Convert dataclass or dict-like object to dict safely."""
     if hasattr(obj, "__dataclass_fields__"):
         from dataclasses import asdict
+
         try:
             return asdict(obj)
         except Exception:
@@ -463,8 +486,8 @@ def _safe_asdict(obj) -> dict:
 # JD Management
 # ---------------------------------------------------------------------------
 
-def save_jd(name: str, jd_text: str, jd_data: dict | None = None,
-            tags: list[str] | None = None) -> int:
+
+def save_jd(name: str, jd_text: str, jd_data: dict | None = None, tags: list[str] | None = None) -> int:
     """Save a job description. Returns the JD id."""
     conn = _get_conn()
     try:
@@ -488,9 +511,7 @@ def get_all_jds() -> list[dict]:
     """Return all saved JDs, newest first."""
     conn = _get_conn()
     try:
-        rows = conn.execute(
-            "SELECT * FROM saved_jds ORDER BY updated_at DESC"
-        ).fetchall()
+        rows = conn.execute("SELECT * FROM saved_jds ORDER BY updated_at DESC").fetchall()
         result = []
         for r in rows:
             d = dict(r)
@@ -505,13 +526,11 @@ def get_all_jds() -> list[dict]:
         conn.close()
 
 
-def get_jd(jd_id: int) -> Optional[dict]:
+def get_jd(jd_id: int) -> dict | None:
     """Return a single saved JD by id."""
     conn = _get_conn()
     try:
-        row = conn.execute(
-            "SELECT * FROM saved_jds WHERE id = ?", (jd_id,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM saved_jds WHERE id = ?", (jd_id,)).fetchone()
         if not row:
             return None
         d = dict(row)
@@ -525,8 +544,13 @@ def get_jd(jd_id: int) -> Optional[dict]:
         conn.close()
 
 
-def update_jd(jd_id: int, name: str | None = None, jd_text: str | None = None,
-              jd_data: dict | None = None, tags: list[str] | None = None) -> bool:
+def update_jd(
+    jd_id: int,
+    name: str | None = None,
+    jd_text: str | None = None,
+    jd_data: dict | None = None,
+    tags: list[str] | None = None,
+) -> bool:
     """Update an existing saved JD. Only non-None fields are updated."""
     conn = _get_conn()
     try:

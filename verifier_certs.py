@@ -9,6 +9,7 @@ Multi-layer verification with online fallback:
   Layer 4: Issuer website check       – verify cert exists on issuer's site
   Layer 5: Web search fallback        – DuckDuckGo search for cert legitimacy
 """
+
 from __future__ import annotations
 
 import json
@@ -22,7 +23,6 @@ import requests
 from requests.exceptions import RequestException
 
 from models import CertVerification
-
 
 _REGISTRY_PATH = Path(__file__).parent / "data" / "cert_registry.json"
 _HEADERS = {
@@ -44,6 +44,7 @@ _TIMEOUT = 8
 # Internal: load registry
 # --------------------------------------------------------------------------
 
+
 def _load_registry() -> list[dict]:
     if _REGISTRY_PATH.exists():
         return json.loads(_REGISTRY_PATH.read_text())["certifications"]
@@ -56,6 +57,7 @@ _REGISTRY = _load_registry()
 # --------------------------------------------------------------------------
 # Layer 1: Local registry fuzzy match
 # --------------------------------------------------------------------------
+
 
 def _normalise(s: str) -> str:
     return re.sub(r"[^a-z0-9]", " ", s.lower()).strip()
@@ -81,6 +83,7 @@ def _best_match(cert_name: str) -> dict | None:
 # Layer 2: Credly badge search
 # --------------------------------------------------------------------------
 
+
 def _check_credly_org(credly_org: str) -> bool:
     """Check if the Credly org badge page resolves."""
     if not credly_org:
@@ -99,16 +102,16 @@ def _search_credly_badge(cert_name: str) -> dict:
     try:
         resp = requests.get(
             f"https://www.credly.com/search?q={quote_plus(cert_name)}&type=Badge",
-            headers=_HEADERS, timeout=_TIMEOUT, allow_redirects=True,
+            headers=_HEADERS,
+            timeout=_TIMEOUT,
+            allow_redirects=True,
         )
         if resp.status_code == 200:
             first_word = cert_name.split()[0].lower() if cert_name.split() else ""
             if first_word and first_word in resp.text.lower():
                 result["found"] = True
                 # Try to extract issuer from search results
-                m = re.search(
-                    r'class="[^"]*issuer[^"]*"[^>]*>([^<]+)<', resp.text, re.I
-                )
+                m = re.search(r'class="[^"]*issuer[^"]*"[^>]*>([^<]+)<', resp.text, re.I)
                 if m:
                     result["issuer"] = m.group(1).strip()
                 # Extract badge URL
@@ -260,6 +263,7 @@ def _detect_issuer(cert_name: str) -> dict | None:
 # Layer 4: Issuer website check
 # --------------------------------------------------------------------------
 
+
 def _check_issuer_website(issuer_info: dict, cert_name: str) -> dict:
     """Check if the cert is mentioned on the issuer's verification page."""
     result = {"found": False, "url": ""}
@@ -267,8 +271,7 @@ def _check_issuer_website(issuer_info: dict, cert_name: str) -> dict:
     if not verify_url:
         return result
     try:
-        resp = requests.get(verify_url, headers=_HEADERS, timeout=_TIMEOUT,
-                            allow_redirects=True)
+        resp = requests.get(verify_url, headers=_HEADERS, timeout=_TIMEOUT, allow_redirects=True)
         if resp.status_code == 200:
             result["found"] = True
             result["url"] = verify_url
@@ -281,6 +284,7 @@ def _check_issuer_website(issuer_info: dict, cert_name: str) -> dict:
 # Layer 5: Web search fallback
 # --------------------------------------------------------------------------
 
+
 def _web_search_cert(cert_name: str, issuer: str = "") -> dict:
     """Search DuckDuckGo for the certification to confirm legitimacy."""
     result = {"found": False, "hits": 0, "snippet": ""}
@@ -291,7 +295,8 @@ def _web_search_cert(cert_name: str, issuer: str = "") -> dict:
         resp = requests.get(
             "https://html.duckduckgo.com/html/",
             params={"q": query},
-            headers=_HEADERS, timeout=_TIMEOUT,
+            headers=_HEADERS,
+            timeout=_TIMEOUT,
         )
         if resp.status_code == 200:
             hits = len(re.findall(r'class="result__a"', resp.text))
@@ -311,12 +316,16 @@ def _web_search_cert(cert_name: str, issuer: str = "") -> dict:
 # Public API
 # --------------------------------------------------------------------------
 
+
 def verify_cert(cert_name: str) -> CertVerification:
     """Verify a certification with multi-layer online fallback."""
     if not cert_name.strip():
         return CertVerification(
-            name=cert_name, issuer="Unknown", found_in_registry=False,
-            verification_url="", manually_verifiable=False,
+            name=cert_name,
+            issuer="Unknown",
+            found_in_registry=False,
+            verification_url="",
+            manually_verifiable=False,
             notes="Empty certification name",
         )
 
@@ -333,7 +342,8 @@ def verify_cert(cert_name: str) -> CertVerification:
             verification_url=entry.get("verify_url", ""),
             manually_verifiable=bool(entry.get("verify_url")),
             notes=(
-                f"Registry match + Credly verified" if credly_ok
+                "Registry match + Credly verified"
+                if credly_ok
                 else f"Registry match. Verify: {entry.get('verify_url', 'N/A')}"
             ),
         )

@@ -1,9 +1,9 @@
 """
 Page 6: Comparison Matrix — Side-by-side 9-dimension radar charts and ranking.
 """
+
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -35,7 +35,7 @@ names = [s.candidate.name for s in scores]
 selected = st.multiselect(
     "Select candidates to compare (2–5)",
     names,
-    default=names[:min(3, len(names))],
+    default=names[: min(3, len(names))],
     max_selections=5,
 )
 
@@ -72,14 +72,16 @@ try:
         dims_closed = dims + [dims[0]]
         vals_closed = vals + [vals[0]]
 
-        fig.add_trace(go.Scatterpolar(
-            r=vals_closed,
-            theta=dims_closed,
-            fill="toself",
-            name=entry.name,
-            line=dict(color=colors[i % len(colors)]),
-            opacity=0.7,
-        ))
+        fig.add_trace(
+            go.Scatterpolar(
+                r=vals_closed,
+                theta=dims_closed,
+                fill="toself",
+                name=entry.name,
+                line=dict(color=colors[i % len(colors)]),
+                opacity=0.7,
+            )
+        )
 
     fig.update_layout(
         polar=dict(

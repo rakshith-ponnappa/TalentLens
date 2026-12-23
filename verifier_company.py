@@ -15,22 +15,21 @@ Multi-layer online verification (no paid API keys required):
 
 Legitimacy score (0.0 – 1.0) is computed from all signals combined.
 """
+
 from __future__ import annotations
 
 import json
 import re
-import ssl
 import socket
+import ssl
 import time
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import quote_plus
 
 import requests
 from requests.exceptions import RequestException
 
 from models import CompanyVerification
-
 
 _HEADERS = {
     "User-Agent": (
@@ -53,11 +52,13 @@ _TIMEOUT = 10
 # Known companies database (loaded once)
 # --------------------------------------------------------------------------
 
+
 def _load_known_companies() -> dict:
     p = Path(__file__).parent / "data" / "known_companies.json"
     if p.exists():
         return json.loads(p.read_text()).get("companies", {})
     return {}
+
 
 _KNOWN_COMPANIES: dict = _load_known_companies()
 
@@ -87,7 +88,7 @@ def _known_to_verification(original_name: str, info: dict) -> CompanyVerificatio
         legitimacy_score=1.0,
         notes=(
             f"Verified via known companies database. HQ: {info.get('hq', 'N/A')}. "
-            f"{'Public ('+info.get('ticker', '')+')' if info.get('public') else 'Private'}"
+            f"{'Public (' + info.get('ticker', '') + ')' if info.get('public') else 'Private'}"
         ),
     )
 
@@ -95,6 +96,7 @@ def _known_to_verification(original_name: str, info: dict) -> CompanyVerificatio
 # --------------------------------------------------------------------------
 # Public API
 # --------------------------------------------------------------------------
+
 
 def verify_company(name: str, api_key: str = "") -> CompanyVerification:
     """Run ALL online checks and return a CompanyVerification result."""
@@ -216,16 +218,18 @@ def verify_companies(names: list[str], api_key: str = "") -> list[CompanyVerific
 # Layer 2: OpenCorporates
 # ==========================================================================
 
+
 def _check_opencorporates(name: str, api_key: str) -> dict:
-    result = {"found": False, "status": "Unknown", "jurisdiction": "",
-              "founded_year": None, "employee_count": None}
+    result = {"found": False, "status": "Unknown", "jurisdiction": "", "founded_year": None, "employee_count": None}
     try:
         params: dict = {"q": name, "format": "json", "per_page": 1}
         if api_key:
             params["api_token"] = api_key
         resp = requests.get(
             f"{_OPENCORP_BASE}/companies/search",
-            params=params, headers=_HEADERS, timeout=_TIMEOUT,
+            params=params,
+            headers=_HEADERS,
+            timeout=_TIMEOUT,
         )
         resp.raise_for_status()
         data = resp.json()
@@ -248,6 +252,7 @@ def _check_opencorporates(name: str, api_key: str) -> dict:
 # Layer 3: LinkedIn company page
 # ==========================================================================
 
+
 def _check_linkedin_page(company_name: str) -> dict:
     result = {"exists": False, "employee_count": None, "founded_year": None}
     slug = re.sub(r"[^a-z0-9]+", "-", company_name.lower()).strip("-")
@@ -268,17 +273,21 @@ def _check_linkedin_page(company_name: str) -> dict:
 # Layer 4: Wikipedia / Wikidata API (free, no auth)
 # ==========================================================================
 
+
 def _check_wikipedia(company_name: str) -> dict:
     result = {"found": False, "description": "", "founded_year": None, "employee_count": None}
     try:
         resp = requests.get(
             "https://en.wikipedia.org/w/api.php",
             params={
-                "action": "query", "list": "search",
+                "action": "query",
+                "list": "search",
                 "srsearch": f"{company_name} company",
-                "srlimit": 3, "format": "json",
+                "srlimit": 3,
+                "format": "json",
             },
-            headers=_API_HEADERS, timeout=_TIMEOUT,
+            headers=_API_HEADERS,
+            timeout=_TIMEOUT,
         )
         resp.raise_for_status()
         hits = resp.json().get("query", {}).get("search", [])
@@ -305,11 +314,16 @@ def _check_wikipedia(company_name: str) -> dict:
         resp2 = requests.get(
             "https://en.wikipedia.org/w/api.php",
             params={
-                "action": "query", "titles": best_title,
-                "prop": "extracts", "exintro": True, "exsentences": 3,
-                "explaintext": True, "format": "json",
+                "action": "query",
+                "titles": best_title,
+                "prop": "extracts",
+                "exintro": True,
+                "exsentences": 3,
+                "explaintext": True,
+                "format": "json",
             },
-            headers=_API_HEADERS, timeout=_TIMEOUT,
+            headers=_API_HEADERS,
+            timeout=_TIMEOUT,
         )
         resp2.raise_for_status()
         for page in resp2.json().get("query", {}).get("pages", {}).values():
@@ -340,10 +354,14 @@ def _check_wikidata(company_name: str) -> dict:
         resp = requests.get(
             "https://www.wikidata.org/w/api.php",
             params={
-                "action": "wbsearchentities", "search": company_name,
-                "language": "en", "limit": 3, "format": "json",
+                "action": "wbsearchentities",
+                "search": company_name,
+                "language": "en",
+                "limit": 3,
+                "format": "json",
             },
-            headers=_API_HEADERS, timeout=_TIMEOUT,
+            headers=_API_HEADERS,
+            timeout=_TIMEOUT,
         )
         resp.raise_for_status()
         results = resp.json().get("search", [])
@@ -354,14 +372,17 @@ def _check_wikidata(company_name: str) -> dict:
         resp2 = requests.get(
             "https://www.wikidata.org/w/api.php",
             params={
-                "action": "wbgetclaims", "entity": entity_id,
-                "property": "P571|P1128", "format": "json",
+                "action": "wbgetclaims",
+                "entity": entity_id,
+                "property": "P571|P1128",
+                "format": "json",
             },
-            headers=_API_HEADERS, timeout=_TIMEOUT,
+            headers=_API_HEADERS,
+            timeout=_TIMEOUT,
         )
         resp2.raise_for_status()
         claims = resp2.json().get("claims", {})
-        if "P571" in claims and claims["P571"]:
+        if claims.get("P571"):
             try:
                 timestr = claims["P571"][0]["mainsnak"]["datavalue"]["value"]["time"]
                 m = re.search(r"(\d{4})", timestr)
@@ -369,7 +390,7 @@ def _check_wikidata(company_name: str) -> dict:
                     result["founded_year"] = int(m.group(1))
             except (KeyError, IndexError):
                 pass
-        if "P1128" in claims and claims["P1128"]:
+        if claims.get("P1128"):
             try:
                 amount = claims["P1128"][-1]["mainsnak"]["datavalue"]["value"]["amount"]
                 result["employee_count"] = str(int(float(amount.lstrip("+"))))
@@ -381,9 +402,22 @@ def _check_wikidata(company_name: str) -> dict:
 
 
 def _company_name_match(name: str, title: str) -> bool:
-    for suffix in [" inc", " ltd", " llc", " plc", " corp", " corporation",
-                   " limited", " technologies", " technology", " systems",
-                   " services", " solutions", " group", " holdings"]:
+    for suffix in [
+        " inc",
+        " ltd",
+        " llc",
+        " plc",
+        " corp",
+        " corporation",
+        " limited",
+        " technologies",
+        " technology",
+        " systems",
+        " services",
+        " solutions",
+        " group",
+        " holdings",
+    ]:
         name = name.replace(suffix, "")
         title = title.replace(suffix, "")
     name_words = set(name.split())
@@ -396,6 +430,7 @@ def _company_name_match(name: str, title: str) -> bool:
 # ==========================================================================
 # Layer 5: GitHub organization
 # ==========================================================================
+
 
 def _check_github_org(company_name: str) -> dict:
     result = {"found": False, "repos": 0, "members": "N/A", "url": ""}
@@ -422,9 +457,22 @@ def _company_to_github_slugs(name: str) -> list[str]:
     base = re.sub(r"[^a-z0-9]+", "", name.lower())
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     slugs = [base, slug]
-    for suffix in ["inc", "ltd", "llc", "plc", "corp", "limited",
-                    "technologies", "technology", "software", "labs",
-                    "solutions", "services", "systems", "group"]:
+    for suffix in [
+        "inc",
+        "ltd",
+        "llc",
+        "plc",
+        "corp",
+        "limited",
+        "technologies",
+        "technology",
+        "software",
+        "labs",
+        "solutions",
+        "services",
+        "systems",
+        "group",
+    ]:
         trimmed = re.sub(rf"\s*{suffix}\s*$", "", name.lower()).strip()
         t_slug = re.sub(r"[^a-z0-9]+", "-", trimmed).strip("-")
         t_base = re.sub(r"[^a-z0-9]+", "", trimmed)
@@ -438,13 +486,16 @@ def _company_to_github_slugs(name: str) -> list[str]:
 # Layer 6: Company domain check + TLS cert age
 # ==========================================================================
 
+
 def _check_company_domain(company_name: str) -> dict:
     result = {"resolves": False, "domain": "", "tls_years": None}
     for domain in _company_to_domain_slugs(company_name):
         try:
             resp = requests.head(
                 f"https://www.{domain}",
-                headers=_HEADERS, timeout=8, allow_redirects=True,
+                headers=_HEADERS,
+                timeout=8,
+                allow_redirects=True,
             )
             if resp.status_code < 400:
                 result["resolves"] = True
@@ -458,9 +509,21 @@ def _check_company_domain(company_name: str) -> dict:
 
 def _company_to_domain_slugs(name: str) -> list[str]:
     base = re.sub(r"[^a-z0-9]+", "", name.lower())
-    for suffix in ["inc", "ltd", "llc", "plc", "corp", "limited",
-                    "technologies", "technology", "solutions", "services",
-                    "systems", "group", "holdings"]:
+    for suffix in [
+        "inc",
+        "ltd",
+        "llc",
+        "plc",
+        "corp",
+        "limited",
+        "technologies",
+        "technology",
+        "solutions",
+        "services",
+        "systems",
+        "group",
+        "holdings",
+    ]:
         base = re.sub(rf"{suffix}$", "", base)
     domains = []
     for tld in [".com", ".io", ".co", ".org", ".net"]:
@@ -487,6 +550,7 @@ def _get_tls_cert_age(domain: str) -> int | None:
 # Layer 7: Job boards
 # ==========================================================================
 
+
 def _check_job_boards(company_name: str) -> dict:
     result = {"found": False, "source": ""}
     slug = re.sub(r"[^a-z0-9]+", "-", company_name.lower()).strip("-")
@@ -494,7 +558,9 @@ def _check_job_boards(company_name: str) -> dict:
     try:
         resp = requests.get(
             f"https://www.glassdoor.com/Overview/Working-at-{slug}-EI_IE.htm",
-            headers=_HEADERS, timeout=_TIMEOUT, allow_redirects=True,
+            headers=_HEADERS,
+            timeout=_TIMEOUT,
+            allow_redirects=True,
         )
         if resp.status_code == 200 and company_name.split()[0].lower() in resp.text.lower():
             result["found"] = True
@@ -506,7 +572,9 @@ def _check_job_boards(company_name: str) -> dict:
     try:
         resp = requests.get(
             f"https://www.indeed.com/cmp/{slug}",
-            headers=_HEADERS, timeout=_TIMEOUT, allow_redirects=True,
+            headers=_HEADERS,
+            timeout=_TIMEOUT,
+            allow_redirects=True,
         )
         if resp.status_code == 200 and "indeed.com/cmp" in resp.url:
             result["found"] = True
@@ -521,13 +589,15 @@ def _check_job_boards(company_name: str) -> dict:
 # Layer 8: DuckDuckGo search (catch-all)
 # ==========================================================================
 
+
 def _check_duckduckgo(company_name: str) -> dict:
     result = {"found": False, "hits": 0}
     try:
         resp = requests.get(
             "https://html.duckduckgo.com/html/",
             params={"q": f'"{company_name}" company'},
-            headers=_HEADERS, timeout=_TIMEOUT,
+            headers=_HEADERS,
+            timeout=_TIMEOUT,
         )
         if resp.status_code == 200:
             hits = len(re.findall(r'class="result__a"', resp.text))
@@ -543,13 +613,16 @@ def _check_duckduckgo(company_name: str) -> dict:
 # Layer 9: Crunchbase
 # ==========================================================================
 
+
 def _check_crunchbase(company_name: str) -> dict:
     result = {"found": False, "description": ""}
     slug = re.sub(r"[^a-z0-9]+", "-", company_name.lower()).strip("-")
     try:
         resp = requests.get(
             f"https://www.crunchbase.com/organization/{slug}",
-            headers=_HEADERS, timeout=_TIMEOUT, allow_redirects=True,
+            headers=_HEADERS,
+            timeout=_TIMEOUT,
+            allow_redirects=True,
         )
         if resp.status_code == 200 and "crunchbase.com/organization" in resp.url:
             m = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)', resp.text, re.I)
@@ -564,6 +637,7 @@ def _check_crunchbase(company_name: str) -> dict:
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
+
 
 def _classify_company(emp_str: str, founded_year) -> str:
     emp_str = str(emp_str or "")
@@ -594,8 +668,12 @@ def _employee_bucket(emp) -> str:
     except ValueError:
         return str(emp)
     for lo, hi, label in [
-        (1, 10, "1-10"), (11, 50, "11-50"), (51, 200, "51-200"),
-        (201, 500, "201-500"), (501, 1000, "501-1000"), (1001, 5000, "1001-5000"),
+        (1, 10, "1-10"),
+        (11, 50, "11-50"),
+        (51, 200, "51-200"),
+        (201, 500, "201-500"),
+        (501, 1000, "501-1000"),
+        (1001, 5000, "1001-5000"),
         (5001, 10000, "5001-10000"),
     ]:
         if lo <= n <= hi:
@@ -605,7 +683,13 @@ def _employee_bucket(emp) -> str:
 
 def _unknown(name: str, reason: str) -> CompanyVerification:
     return CompanyVerification(
-        name=name, found=False, source="", employee_count="Unknown",
-        company_type="Unknown", founded_year=None, status="Unknown",
-        legitimacy_score=0.0, notes=reason,
+        name=name,
+        found=False,
+        source="",
+        employee_count="Unknown",
+        company_type="Unknown",
+        founded_year=None,
+        status="Unknown",
+        legitimacy_score=0.0,
+        notes=reason,
     )

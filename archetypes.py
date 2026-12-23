@@ -20,33 +20,34 @@ Archetypes:
 
 Each JD can match 1-2 archetypes (primary + secondary).
 """
+
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
-from models import JDCriteria
 
+from models import JDCriteria
 
 # ---------------------------------------------------------------------------
 # Data classes
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class ArchetypeMatch:
     archetype: str
-    confidence: float         # 0.0–1.0
+    confidence: float  # 0.0–1.0
     matched_signals: list[str]  # Which keywords/patterns matched
     description: str
     interview_focus: list[str]  # What to probe for this archetype
-    key_skills: list[str]       # Must-have skills for this archetype
+    key_skills: list[str]  # Must-have skills for this archetype
 
 
 @dataclass
 class ArchetypeResult:
     primary: ArchetypeMatch
     secondary: ArchetypeMatch | None
-    role_complexity: str       # "individual_contributor" / "leadership" / "hybrid"
-    suggested_panel: list[str] # Who should interview (e.g., "Cloud Architect, SRE Lead")
+    role_complexity: str  # "individual_contributor" / "leadership" / "hybrid"
+    suggested_panel: list[str]  # Who should interview (e.g., "Cloud Architect, SRE Lead")
 
 
 # ---------------------------------------------------------------------------
@@ -56,12 +57,32 @@ class ArchetypeResult:
 _ARCHETYPES: dict[str, dict] = {
     "Cloud/DevOps Engineer": {
         "signals": [
-            "terraform", "ansible", "pulumi", "cloudformation", "bicep",
-            "ci/cd", "cicd", "jenkins", "github actions", "gitlab",
-            "docker", "kubernetes", "k8s", "helm", "argocd",
-            "aws", "azure", "gcp", "cloud", "devops",
-            "infrastructure as code", "iac", "pipeline",
-            "container", "deployment", "automation",
+            "terraform",
+            "ansible",
+            "pulumi",
+            "cloudformation",
+            "bicep",
+            "ci/cd",
+            "cicd",
+            "jenkins",
+            "github actions",
+            "gitlab",
+            "docker",
+            "kubernetes",
+            "k8s",
+            "helm",
+            "argocd",
+            "aws",
+            "azure",
+            "gcp",
+            "cloud",
+            "devops",
+            "infrastructure as code",
+            "iac",
+            "pipeline",
+            "container",
+            "deployment",
+            "automation",
         ],
         "description": "Builds and maintains cloud infrastructure, CI/CD pipelines, and deployment automation",
         "interview_focus": [
@@ -75,11 +96,20 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "Platform Engineer": {
         "signals": [
-            "platform", "developer experience", "internal tooling",
-            "golden path", "self-service", "backstage", "port",
-            "idp", "internal developer", "platform team",
-            "developer productivity", "service catalog",
-            "paved road", "guardrails",
+            "platform",
+            "developer experience",
+            "internal tooling",
+            "golden path",
+            "self-service",
+            "backstage",
+            "port",
+            "idp",
+            "internal developer",
+            "platform team",
+            "developer productivity",
+            "service catalog",
+            "paved road",
+            "guardrails",
         ],
         "description": "Builds internal platforms and self-service tooling for developer productivity",
         "interview_focus": [
@@ -93,12 +123,27 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "SRE/Reliability Engineer": {
         "signals": [
-            "sre", "site reliability", "reliability",
-            "observability", "monitoring", "alerting",
-            "prometheus", "grafana", "datadog", "new relic",
-            "slo", "sli", "sla", "error budget",
-            "incident", "on-call", "pagerduty", "opsgenie",
-            "chaos engineering", "toil reduction", "postmortem",
+            "sre",
+            "site reliability",
+            "reliability",
+            "observability",
+            "monitoring",
+            "alerting",
+            "prometheus",
+            "grafana",
+            "datadog",
+            "new relic",
+            "slo",
+            "sli",
+            "sla",
+            "error budget",
+            "incident",
+            "on-call",
+            "pagerduty",
+            "opsgenie",
+            "chaos engineering",
+            "toil reduction",
+            "postmortem",
         ],
         "description": "Ensures system reliability, manages incidents, and drives observability practices",
         "interview_focus": [
@@ -112,12 +157,21 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "Cloud Architect": {
         "signals": [
-            "architect", "architecture", "solution design",
-            "well-architected", "landing zone", "multi-cloud",
-            "enterprise", "governance", "reference architecture",
-            "high availability", "disaster recovery",
-            "cloud strategy", "migration strategy",
-            "hub-spoke", "network design",
+            "architect",
+            "architecture",
+            "solution design",
+            "well-architected",
+            "landing zone",
+            "multi-cloud",
+            "enterprise",
+            "governance",
+            "reference architecture",
+            "high availability",
+            "disaster recovery",
+            "cloud strategy",
+            "migration strategy",
+            "hub-spoke",
+            "network design",
         ],
         "description": "Designs cloud architectures, defines standards, and guides enterprise cloud strategy",
         "interview_focus": [
@@ -131,12 +185,28 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "Security Engineer": {
         "signals": [
-            "security", "devsecops", "appsec", "infosec",
-            "iam", "zero trust", "siem", "soar",
-            "penetration", "vulnerability", "compliance",
-            "nist", "soc 2", "pci", "hipaa", "gdpr",
-            "encryption", "kms", "waf", "firewall",
-            "threat modeling", "secure coding",
+            "security",
+            "devsecops",
+            "appsec",
+            "infosec",
+            "iam",
+            "zero trust",
+            "siem",
+            "soar",
+            "penetration",
+            "vulnerability",
+            "compliance",
+            "nist",
+            "soc 2",
+            "pci",
+            "hipaa",
+            "gdpr",
+            "encryption",
+            "kms",
+            "waf",
+            "firewall",
+            "threat modeling",
+            "secure coding",
         ],
         "description": "Implements security controls, compliance frameworks, and threat detection",
         "interview_focus": [
@@ -150,11 +220,25 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "Data Engineer": {
         "signals": [
-            "data pipeline", "etl", "elt", "data warehouse",
-            "spark", "airflow", "databricks", "snowflake",
-            "kafka", "kinesis", "streaming", "batch processing",
-            "data lake", "dbt", "data quality", "data catalog",
-            "bigquery", "redshift", "data modeling",
+            "data pipeline",
+            "etl",
+            "elt",
+            "data warehouse",
+            "spark",
+            "airflow",
+            "databricks",
+            "snowflake",
+            "kafka",
+            "kinesis",
+            "streaming",
+            "batch processing",
+            "data lake",
+            "dbt",
+            "data quality",
+            "data catalog",
+            "bigquery",
+            "redshift",
+            "data modeling",
         ],
         "description": "Builds data pipelines, warehouses, and data quality infrastructure",
         "interview_focus": [
@@ -168,12 +252,28 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "Backend Engineer": {
         "signals": [
-            "backend", "api", "rest", "graphql", "grpc",
-            "microservices", "distributed systems",
-            "python", "java", "go", "golang", "rust", "node.js",
-            "postgresql", "mysql", "mongodb", "redis",
-            "message queue", "rabbitmq", "event-driven",
-            "system design", "scalability",
+            "backend",
+            "api",
+            "rest",
+            "graphql",
+            "grpc",
+            "microservices",
+            "distributed systems",
+            "python",
+            "java",
+            "go",
+            "golang",
+            "rust",
+            "node.js",
+            "postgresql",
+            "mysql",
+            "mongodb",
+            "redis",
+            "message queue",
+            "rabbitmq",
+            "event-driven",
+            "system design",
+            "scalability",
         ],
         "description": "Builds APIs, microservices, and scalable backend systems",
         "interview_focus": [
@@ -187,11 +287,23 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "Full-Stack Engineer": {
         "signals": [
-            "full stack", "fullstack", "full-stack",
-            "react", "angular", "vue", "svelte",
-            "frontend", "front-end", "ui/ux",
-            "html", "css", "javascript", "typescript",
-            "next.js", "nuxt", "remix",
+            "full stack",
+            "fullstack",
+            "full-stack",
+            "react",
+            "angular",
+            "vue",
+            "svelte",
+            "frontend",
+            "front-end",
+            "ui/ux",
+            "html",
+            "css",
+            "javascript",
+            "typescript",
+            "next.js",
+            "nuxt",
+            "remix",
         ],
         "description": "Builds end-to-end features across frontend and backend",
         "interview_focus": [
@@ -205,13 +317,30 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "AI/ML Engineer": {
         "signals": [
-            "machine learning", "ml", "deep learning",
-            "llm", "large language model", "gpt", "bert",
-            "pytorch", "tensorflow", "hugging face",
-            "mlops", "model", "training", "inference",
-            "nlp", "computer vision", "ai", "artificial intelligence",
-            "rag", "fine-tuning", "embeddings", "vector",
-            "langchain", "prompt engineering",
+            "machine learning",
+            "ml",
+            "deep learning",
+            "llm",
+            "large language model",
+            "gpt",
+            "bert",
+            "pytorch",
+            "tensorflow",
+            "hugging face",
+            "mlops",
+            "model",
+            "training",
+            "inference",
+            "nlp",
+            "computer vision",
+            "ai",
+            "artificial intelligence",
+            "rag",
+            "fine-tuning",
+            "embeddings",
+            "vector",
+            "langchain",
+            "prompt engineering",
         ],
         "description": "Builds ML/AI systems, trains models, and implements MLOps pipelines",
         "interview_focus": [
@@ -225,12 +354,27 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "Engineering Manager": {
         "signals": [
-            "manager", "management", "lead", "leadership",
-            "team lead", "engineering manager", "people",
-            "hiring", "retention", "performance review",
-            "agile", "scrum", "delivery", "stakeholder",
-            "roadmap", "strategy", "mentoring", "coaching",
-            "1:1", "okr", "kpi",
+            "manager",
+            "management",
+            "lead",
+            "leadership",
+            "team lead",
+            "engineering manager",
+            "people",
+            "hiring",
+            "retention",
+            "performance review",
+            "agile",
+            "scrum",
+            "delivery",
+            "stakeholder",
+            "roadmap",
+            "strategy",
+            "mentoring",
+            "coaching",
+            "1:1",
+            "okr",
+            "kpi",
         ],
         "description": "Leads engineering teams, manages delivery, and develops people",
         "interview_focus": [
@@ -244,11 +388,20 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "Solutions Architect": {
         "signals": [
-            "solutions architect", "pre-sales", "customer-facing",
-            "integration", "proof of concept", "poc",
-            "client", "demo", "technical sales",
-            "discovery", "requirements gathering",
-            "rfp", "rfi", "vendor",
+            "solutions architect",
+            "pre-sales",
+            "customer-facing",
+            "integration",
+            "proof of concept",
+            "poc",
+            "client",
+            "demo",
+            "technical sales",
+            "discovery",
+            "requirements gathering",
+            "rfp",
+            "rfi",
+            "vendor",
         ],
         "description": "Bridges technical solutions with customer needs, often pre-sales or advisory",
         "interview_focus": [
@@ -262,13 +415,24 @@ _ARCHETYPES: dict[str, dict] = {
     },
     "QA/Test Engineer": {
         "signals": [
-            "qa", "quality assurance", "testing",
-            "test automation", "selenium", "cypress",
-            "playwright", "jest", "pytest",
-            "load testing", "performance testing",
-            "test plan", "test strategy",
-            "regression", "integration testing",
-            "bdd", "tdd", "cucumber",
+            "qa",
+            "quality assurance",
+            "testing",
+            "test automation",
+            "selenium",
+            "cypress",
+            "playwright",
+            "jest",
+            "pytest",
+            "load testing",
+            "performance testing",
+            "test plan",
+            "test strategy",
+            "regression",
+            "integration testing",
+            "bdd",
+            "tdd",
+            "cucumber",
         ],
         "description": "Designs test strategies, builds automation frameworks, and ensures quality",
         "interview_focus": [
@@ -278,7 +442,13 @@ _ARCHETYPES: dict[str, dict] = {
             "CI/CD integration of tests",
             "Risk-based testing prioritization",
         ],
-        "key_skills": ["test automation", "testing frameworks", "ci/cd integration", "performance testing", "test design"],
+        "key_skills": [
+            "test automation",
+            "testing frameworks",
+            "ci/cd integration",
+            "performance testing",
+            "test design",
+        ],
     },
 }
 
@@ -286,6 +456,7 @@ _ARCHETYPES: dict[str, dict] = {
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
+
 
 def classify_role(jd: JDCriteria) -> ArchetypeResult:
     """Classify a JD into primary and secondary archetypes."""
@@ -318,8 +489,12 @@ def classify_role(jd: JDCriteria) -> ArchetypeResult:
             interview_focus=["Technical fundamentals", "Problem-solving approach", "Communication"],
             key_skills=jd.required_skills[:5],
         )
-        return ArchetypeResult(primary=primary, secondary=None,
-                               role_complexity="individual_contributor", suggested_panel=["Hiring Manager"])
+        return ArchetypeResult(
+            primary=primary,
+            secondary=None,
+            role_complexity="individual_contributor",
+            suggested_panel=["Hiring Manager"],
+        )
 
     primary_name, primary_conf, primary_signals = scores[0]
     primary_cfg = _ARCHETYPES[primary_name]

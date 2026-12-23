@@ -1,6 +1,7 @@
 """
 Page 10: History — Browse and reload past screening sessions.
 """
+
 from __future__ import annotations
 
 import json
@@ -11,7 +12,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from history import get_all_sessions, get_candidates_for_session, get_all_jds
+from history import get_all_jds, get_all_sessions, get_candidates_for_session
 
 st.header("🕰️ Screening History")
 
@@ -41,10 +42,7 @@ search = st.text_input("🔍 Search sessions", placeholder="Filter by JD title, 
 filtered = sessions
 if search:
     search_lower = search.lower()
-    filtered = [
-        s for s in sessions
-        if search_lower in json.dumps(s).lower()
-    ]
+    filtered = [s for s in sessions if search_lower in json.dumps(s).lower()]
 
 for session in filtered[:50]:
     session_id = session.get("id", 0)
@@ -73,8 +71,13 @@ for session in filtered[:50]:
                     grade = cand.get("grade", "—")
 
                     grade_colors = {
-                        "A+": "🟢", "A": "🟢", "B+": "🔵", "B": "🔵",
-                        "C": "🟡", "D": "🟠", "F": "🔴",
+                        "A+": "🟢",
+                        "A": "🟢",
+                        "B+": "🔵",
+                        "B": "🔵",
+                        "C": "🟡",
+                        "D": "🟠",
+                        "F": "🔴",
                     }
                     icon = grade_colors.get(grade, "⚪")
 

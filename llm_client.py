@@ -3,6 +3,7 @@ llm_client.py  –  Thin wrapper around OpenAI / Anthropic.
 Provides a single call_llm(prompt, system) → str function.
 Falls back to a pattern-only mode if no API key is configured.
 """
+
 from __future__ import annotations
 
 import json
@@ -11,10 +12,10 @@ from typing import Any
 
 from config import Config
 
-
 # --------------------------------------------------------------------------
 # Exceptions
 # --------------------------------------------------------------------------
+
 
 class NoLLMKeyError(RuntimeError):
     """Raised when no LLM API key is configured – triggers heuristic fallback."""
@@ -23,6 +24,7 @@ class NoLLMKeyError(RuntimeError):
 # --------------------------------------------------------------------------
 # Public interface
 # --------------------------------------------------------------------------
+
 
 def call_llm(prompt: str, system: str, cfg: Config) -> str:
     """Return a raw string from the configured LLM (expected to be JSON)."""
@@ -48,10 +50,11 @@ def call_llm_json(prompt: str, system: str, cfg: Config) -> dict[str, Any]:
 # Provider implementations
 # --------------------------------------------------------------------------
 
+
 def _openai(prompt: str, system: str, cfg: Config) -> str:
     try:
-        from openai import OpenAI
         from openai import AuthenticationError as OAIAuthError
+        from openai import OpenAI
     except ImportError as exc:
         raise ImportError("Run: pip install openai") from exc
 
@@ -68,9 +71,7 @@ def _openai(prompt: str, system: str, cfg: Config) -> str:
         )
         return response.choices[0].message.content or ""
     except OAIAuthError:
-        raise NoLLMKeyError(
-            "OpenAI API key is invalid or expired. Falling back to heuristic mode."
-        )
+        raise NoLLMKeyError("OpenAI API key is invalid or expired. Falling back to heuristic mode.")
 
 
 def _anthropic(prompt: str, system: str, cfg: Config) -> str:
@@ -90,6 +91,4 @@ def _anthropic(prompt: str, system: str, cfg: Config) -> str:
         )
         return message.content[0].text
     except AnthAuthError:
-        raise NoLLMKeyError(
-            "Anthropic API key is invalid or expired. Falling back to heuristic mode."
-        )
+        raise NoLLMKeyError("Anthropic API key is invalid or expired. Falling back to heuristic mode.")

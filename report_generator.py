@@ -1,18 +1,18 @@
 """
 report_generator.py  –  Rich terminal output + JSON / Markdown export.
 """
+
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
+from rich import box
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
-from rich import box
-from rich.markup import escape
 
 from models import CandidateScore, JDCriteria
 
@@ -23,19 +23,22 @@ console = Console()
 # Terminal display
 # --------------------------------------------------------------------------
 
+
 def print_jd_summary(jd: JDCriteria) -> None:
-    console.print(Panel.fit(
-        f"[bold cyan]{jd.title}[/bold cyan]\n"
-        f"[dim]Level:[/dim] {jd.role_level}  |  "
-        f"[dim]Industry:[/dim] {jd.industry}  |  "
-        f"[dim]Experience:[/dim] {jd.min_experience_years}+ yrs\n"
-        f"[dim]Education:[/dim] {jd.education_level}+\n\n"
-        f"[bold]Required skills ({len(jd.required_skills)}):[/bold]  "
-        + ", ".join(jd.required_skills[:15])
-        + ("..." if len(jd.required_skills) > 15 else ""),
-        title="[bold]Job Description Parsed[/bold]",
-        border_style="cyan",
-    ))
+    console.print(
+        Panel.fit(
+            f"[bold cyan]{jd.title}[/bold cyan]\n"
+            f"[dim]Level:[/dim] {jd.role_level}  |  "
+            f"[dim]Industry:[/dim] {jd.industry}  |  "
+            f"[dim]Experience:[/dim] {jd.min_experience_years}+ yrs\n"
+            f"[dim]Education:[/dim] {jd.education_level}+\n\n"
+            f"[bold]Required skills ({len(jd.required_skills)}):[/bold]  "
+            + ", ".join(jd.required_skills[:15])
+            + ("..." if len(jd.required_skills) > 15 else ""),
+            title="[bold]Job Description Parsed[/bold]",
+            border_style="cyan",
+        )
+    )
 
 
 def print_rankings(scores: list[CandidateScore]) -> None:
@@ -58,8 +61,13 @@ def print_rankings(scores: list[CandidateScore]) -> None:
 
     for s in scores:
         grade_style = {
-            "A+": "bold green", "A": "green", "B+": "cyan", "B": "cyan",
-            "C": "yellow", "D": "orange1", "F": "red",
+            "A+": "bold green",
+            "A": "green",
+            "B+": "cyan",
+            "B": "cyan",
+            "C": "yellow",
+            "D": "orange1",
+            "F": "red",
         }.get(s.grade, "white")
 
         trust = s.verification.overall_trust_score
@@ -68,9 +76,7 @@ def print_rankings(scores: list[CandidateScore]) -> None:
 
         li = s.verification.linkedin
         li_str = (
-            "[green]✓[/green]" if (li and li.url_resolves)
-            else "[red]✗[/red]" if (li and li.url)
-            else "[dim]–[/dim]"
+            "[green]✓[/green]" if (li and li.url_resolves) else "[red]✗[/red]" if (li and li.url) else "[dim]–[/dim]"
         )
 
         ident = s.verification.identity
@@ -81,20 +87,24 @@ def print_rankings(scores: list[CandidateScore]) -> None:
         else:
             id_str = "[dim]–[/dim]"
 
-        req_pct = (
-            len(s.matched_required_skills) / max(len(s.matched_required_skills) + len(s.missing_required_skills), 1)
+        req_pct = len(s.matched_required_skills) / max(
+            len(s.matched_required_skills) + len(s.missing_required_skills), 1
         )
         req_str = (
-            f"[green]{req_pct:.0%}[/green]" if req_pct >= 0.8
-            else f"[yellow]{req_pct:.0%}[/yellow]" if req_pct >= 0.5
+            f"[green]{req_pct:.0%}[/green]"
+            if req_pct >= 0.8
+            else f"[yellow]{req_pct:.0%}[/yellow]"
+            if req_pct >= 0.5
             else f"[red]{req_pct:.0%}[/red]"
         )
 
         co_verified = sum(1 for c in s.verification.companies if c.found)
         co_total = len(s.verification.companies)
         co_str = (
-            f"[green]{co_verified}/{co_total}[/green]" if co_verified == co_total and co_total > 0
-            else f"[yellow]{co_verified}/{co_total}[/yellow]" if co_total > 0
+            f"[green]{co_verified}/{co_total}[/green]"
+            if co_verified == co_total and co_total > 0
+            else f"[yellow]{co_verified}/{co_total}[/yellow]"
+            if co_total > 0
             else "[dim]–[/dim]"
         )
 
@@ -133,9 +143,9 @@ def print_candidate_detail(s: CandidateScore) -> None:
 
     # Skills
     if s.matched_required_skills:
-        console.print(f"  [green]✓ Required skills matched:[/green] " + ", ".join(s.matched_required_skills))
+        console.print("  [green]✓ Required skills matched:[/green] " + ", ".join(s.matched_required_skills))
     if s.missing_required_skills:
-        console.print(f"  [red]✗ Required skills missing:[/red] " + ", ".join(s.missing_required_skills))
+        console.print("  [red]✗ Required skills missing:[/red] " + ", ".join(s.missing_required_skills))
 
     # LinkedIn
     li = s.verification.linkedin
@@ -154,8 +164,7 @@ def print_candidate_detail(s: CandidateScore) -> None:
             console.print(
                 f"    {status} {escape(co.name)} – {co.company_type}"
                 f" | {co.employee_count} employees"
-                f" | Legit score: {co.legitimacy_score:.0%}"
-                + (f" [{co.status}]" if co.status != "Unknown" else "")
+                f" | Legit score: {co.legitimacy_score:.0%}" + (f" [{co.status}]" if co.status != "Unknown" else "")
             )
 
     # Certifications
@@ -175,8 +184,9 @@ def print_candidate_detail(s: CandidateScore) -> None:
             "Alternative": "[yellow]Alternative (no LinkedIn)[/yellow]",
             "Partial": "[red]Partial[/red]",
         }.get(ident.method, ident.method)
-        console.print(f"\n  [bold]Identity verification ({method_label}):[/bold]"
-                       f"  Score: {ident.overall_identity_score:.0%}")
+        console.print(
+            f"\n  [bold]Identity verification ({method_label}):[/bold]  Score: {ident.overall_identity_score:.0%}"
+        )
 
         # Email
         if ident.email:
@@ -190,9 +200,9 @@ def print_candidate_detail(s: CandidateScore) -> None:
             }.get(em.domain_type, em.domain_type)
             console.print(f"    Email: {fmt_ok} format  |  {mx_ok} MX  |  {dtype}  |  {escape(em.domain)}")
             if em.domain_matches_employer:
-                console.print(f"      [green]✓ Domain matches a claimed employer[/green]")
+                console.print("      [green]✓ Domain matches a claimed employer[/green]")
             if em.domain_type == "Disposable":
-                console.print(f"      [red]⚠ Disposable email – high risk[/red]")
+                console.print("      [red]⚠ Disposable email – high risk[/red]")
 
         # Education
         if ident.education:
@@ -205,8 +215,9 @@ def print_candidate_detail(s: CandidateScore) -> None:
         if ident.timeline:
             tl = ident.timeline
             plau = "[green]✓ Plausible[/green]" if tl.timeline_plausible else "[yellow]⚠ Check[/yellow]"
-            console.print(f"    Timeline: {plau}"
-                          f"  (claimed {tl.total_claimed_years} yrs, calculated {tl.calculated_years} yrs)")
+            console.print(
+                f"    Timeline: {plau}  (claimed {tl.total_claimed_years} yrs, calculated {tl.calculated_years} yrs)"
+            )
             for gap in tl.gap_details:
                 console.print(f"      [yellow]⚠ {escape(gap)}[/yellow]")
             for overlap in tl.overlap_details:
@@ -215,8 +226,7 @@ def print_candidate_detail(s: CandidateScore) -> None:
         # Web presence
         if ident.web_presence:
             wp = ident.web_presence
-            console.print(f"    Web presence: {wp.presence_score:.0%}"
-                          f"  ({wp.results_found} profile(s) found)")
+            console.print(f"    Web presence: {wp.presence_score:.0%}  ({wp.results_found} profile(s) found)")
             if wp.name_company_cooccurrence:
                 console.print("      [green]✓ Name + company confirmed online[/green]")
             for prof in wp.professional_profiles:
@@ -228,6 +238,7 @@ def print_candidate_detail(s: CandidateScore) -> None:
 # --------------------------------------------------------------------------
 # JSON export
 # --------------------------------------------------------------------------
+
 
 def export_json(scores: list[CandidateScore], jd: JDCriteria, out_path: Path) -> None:
     data = {
@@ -313,8 +324,7 @@ def _identity_to_dict(ident) -> dict:
         }
     if ident.education:
         result["education"] = [
-            {"institution": e.institution, "found_online": e.found_online, "source": e.source}
-            for e in ident.education
+            {"institution": e.institution, "found_online": e.found_online, "source": e.source} for e in ident.education
         ]
     if ident.timeline:
         result["timeline"] = {

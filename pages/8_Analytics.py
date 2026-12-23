@@ -1,6 +1,7 @@
 """
 Page 8: Analytics — Funnel visualization, score distributions, trends.
 """
+
 from __future__ import annotations
 
 import sys
@@ -10,8 +11,8 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pipeline import get_stage_distribution, get_pipeline_stats
-from history import get_all_sessions, get_candidates_for_session
+from history import get_all_sessions
+from pipeline import get_stage_distribution
 
 st.header("📈 Analytics")
 
@@ -43,18 +44,20 @@ with tab_session:
             names = [s.candidate.name for s in scores]
 
             # Bar chart of scores
-            fig = go.Figure(data=[
-                go.Bar(
-                    x=names,
-                    y=score_vals,
-                    marker_color=[
-                        "#22c55e" if v >= 80 else "#38bdf8" if v >= 65 else "#eab308" if v >= 50 else "#ef4444"
-                        for v in score_vals
-                    ],
-                    text=[f"{v:.0f}" for v in score_vals],
-                    textposition="outside",
-                )
-            ])
+            fig = go.Figure(
+                data=[
+                    go.Bar(
+                        x=names,
+                        y=score_vals,
+                        marker_color=[
+                            "#22c55e" if v >= 80 else "#38bdf8" if v >= 65 else "#eab308" if v >= 50 else "#ef4444"
+                            for v in score_vals
+                        ],
+                        text=[f"{v:.0f}" for v in score_vals],
+                        textposition="outside",
+                    )
+                ]
+            )
             fig.update_layout(
                 yaxis_title="Score",
                 yaxis_range=[0, 105],
@@ -70,7 +73,7 @@ with tab_session:
                 pct = min(s.overall_score, 100)
                 color = "#22c55e" if pct >= 80 else "#38bdf8" if pct >= 65 else "#eab308" if pct >= 50 else "#ef4444"
                 st.markdown(
-                    f'**{s.candidate.name}** ({s.overall_score:.1f})'
+                    f"**{s.candidate.name}** ({s.overall_score:.1f})"
                     f'<div style="background:#1e293b;border-radius:4px;height:16px;overflow:hidden">'
                     f'<div style="background:{color};height:100%;width:{pct:.0f}%"></div></div>',
                     unsafe_allow_html=True,
@@ -79,6 +82,7 @@ with tab_session:
         # Grade distribution
         st.subheader("Grade Distribution")
         from collections import Counter
+
         grades = Counter(s.grade for s in scores)
         grade_order = ["A+", "A", "B+", "B", "C", "D", "F"]
 
@@ -86,15 +90,22 @@ with tab_session:
         for col, g in zip(cols, grade_order):
             count = grades.get(g, 0)
             with col:
-                grade_colors = {"A+": "#22c55e", "A": "#22c55e", "B+": "#38bdf8", "B": "#38bdf8",
-                                "C": "#eab308", "D": "#f97316", "F": "#ef4444"}
+                grade_colors = {
+                    "A+": "#22c55e",
+                    "A": "#22c55e",
+                    "B+": "#38bdf8",
+                    "B": "#38bdf8",
+                    "C": "#eab308",
+                    "D": "#f97316",
+                    "F": "#ef4444",
+                }
                 color = grade_colors.get(g, "#64748b")
                 st.markdown(
                     f'<div style="text-align:center;padding:0.5rem;background:rgba(30,41,59,0.5);'
                     f'border-radius:8px;border:1px solid {color}33">'
                     f'<div style="font-size:1.5rem;font-weight:800;color:{color}">{g}</div>'
                     f'<div style="font-size:1.2rem;color:#94a3b8">{count}</div>'
-                    f'</div>',
+                    f"</div>",
                     unsafe_allow_html=True,
                 )
 
@@ -142,7 +153,7 @@ with tab_session:
                         f'border-radius:8px;border:1px solid {color}33">'
                         f'<div style="font-size:0.85rem;color:{color};font-weight:700">{level.upper()}</div>'
                         f'<div style="font-size:1.5rem;font-weight:800">{risk_counts.get(level, 0)}</div>'
-                        f'</div>',
+                        f"</div>",
                         unsafe_allow_html=True,
                     )
 
@@ -160,16 +171,27 @@ with tab_funnel:
                 stages = list(stage_dist.keys())
                 counts = list(stage_dist.values())
 
-                fig = go.Figure(go.Funnel(
-                    y=stages,
-                    x=counts,
-                    textinfo="value+percent initial",
-                    marker=dict(color=[
-                        "#94a3b8", "#64748b", "#38bdf8", "#a78bfa",
-                        "#f59e0b", "#fb923c", "#22c55e", "#10b981",
-                        "#ef4444", "#6b7280",
-                    ][:len(stages)]),
-                ))
+                fig = go.Figure(
+                    go.Funnel(
+                        y=stages,
+                        x=counts,
+                        textinfo="value+percent initial",
+                        marker=dict(
+                            color=[
+                                "#94a3b8",
+                                "#64748b",
+                                "#38bdf8",
+                                "#a78bfa",
+                                "#f59e0b",
+                                "#fb923c",
+                                "#22c55e",
+                                "#10b981",
+                                "#ef4444",
+                                "#6b7280",
+                            ][: len(stages)]
+                        ),
+                    )
+                )
 
                 fig.update_layout(
                     paper_bgcolor="rgba(0,0,0,0)",
@@ -204,11 +226,7 @@ with tab_history:
                 jd_title = session.get("jd_title", "Unknown JD")
                 count = session.get("candidate_count", 0)
 
-                with st.expander(
-                    f"Session {session_id} — "
-                    f"{ts} — "
-                    f"{count} candidates"
-                ):
+                with st.expander(f"Session {session_id} — {ts} — {count} candidates"):
                     st.json(session)
         else:
             st.info("No historical sessions found. Completed sessions will appear here.")
