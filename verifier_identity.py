@@ -1,5 +1,5 @@
 """
-verifier_identity.py  –  Identity verification when LinkedIn is absent / supplement.
+verifier_identity.py  -  Identity verification when LinkedIn is absent / supplement.
 
 Verification layers (all public data, no paid APIs required):
 
@@ -35,6 +35,7 @@ Verification layers (all public data, no paid APIs required):
 
 from __future__ import annotations
 
+import logging
 import re
 import socket
 import time
@@ -53,6 +54,8 @@ from models import (
     IdentityVerification,
     WebPresenceCheck,
 )
+
+logger = logging.getLogger(__name__)
 
 _HEADERS = {
     "User-Agent": (
@@ -472,8 +475,9 @@ def _check_institution_wikipedia(name: str) -> bool:
         for hit in hits:
             if name_lower.split()[0] in hit["title"].lower():
                 return True
-    except (RequestException, Exception):
-        pass
+    except Exception as exc:
+        # Best-effort lookup: a failure means "not confirmed", never a crash.
+        logger.debug("%s lookup failed: %s", __name__, type(exc).__name__)
     return False
 
 
@@ -878,8 +882,9 @@ def _check_orcid(name: str) -> str | None:
                 orcid_id = results[0].get("orcid-identifier", {}).get("path", "")
                 if orcid_id:
                     return f"https://orcid.org/{orcid_id}"
-    except (RequestException, Exception):
-        pass
+    except Exception as exc:
+        # Best-effort lookup: a failure means "not confirmed", never a crash.
+        logger.debug("%s lookup failed: %s", __name__, type(exc).__name__)
     return None
 
 
@@ -921,10 +926,7 @@ def _check_profile_url(url: str, first_name: str) -> bool:
                 "no user found",
                 "this page is no longer available",
             ]
-            for signal in not_found_signals:
-                if signal in lower_text[:2000]:
-                    return False
-            return True
+            return all(signal not in lower_text[:2000] for signal in not_found_signals)
     except RequestException:
         pass
     return False
@@ -1069,10 +1071,7 @@ def verify_timeline(
             if start > end:
                 start, end = end, start
             if start == end:
-                if end.month < 12:
-                    end = date(end.year, end.month + 1, 1)
-                else:
-                    end = date(end.year + 1, 1, 1)
+                end = date(end.year, end.month + 1, 1) if end.month < 12 else date(end.year + 1, 1, 1)
             intervals.append((start, end, exp.company))
 
     if not intervals:

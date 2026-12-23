@@ -1,5 +1,5 @@
 """
-verifier.py  –  Orchestrator that runs all verifications for a candidate:
+verifier.py  -  Orchestrator that runs all verifications for a candidate:
   - All companies via 9-layer online verification (Known DB → OpenCorporates →
     LinkedIn → Wikipedia/Wikidata → GitHub org → Domain/TLS → Job boards →
     DuckDuckGo → Crunchbase)
@@ -38,7 +38,7 @@ def run_verification(
     if has_linkedin:
         li_result = verify_linkedin(candidate.linkedin_url, candidate.name)
     else:
-        # No URL provided – try to discover the profile by name + company
+        # No URL provided - try to discover the profile by name + company
         most_recent_company = ""
         most_recent_title = ""
         for exp in candidate.experience:
@@ -106,5 +106,5 @@ def _compute_trust(companies, certs, linkedin, identity) -> float:
 
     # Weighted average
     total_weight = sum(weights)
-    weighted = sum(s * w for s, w in zip(scores, weights)) / total_weight
+    weighted = sum(s * w for s, w in zip(scores, weights, strict=True)) / total_weight
     return round(max(0.0, min(1.0, weighted)), 2)

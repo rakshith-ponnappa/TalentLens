@@ -42,8 +42,8 @@ try:
             st.metric("Avg Time-to-Hire", f"{stats.avg_time_to_hire_days:.0f}d")
         else:
             st.metric("Avg Time-to-Hire", "—")
-except Exception:
-    pass
+except Exception as e:
+    st.warning(f"Pipeline metrics unavailable: {e}")
 
 st.divider()
 
@@ -87,8 +87,8 @@ try:
             )
 
         st.divider()
-except Exception:
-    pass
+except Exception as e:
+    st.warning(f"Recruitment funnel unavailable: {e}")
 
 # ---------------------------------------------------------------------------
 # Kanban-style board
@@ -111,7 +111,7 @@ for c in candidates:
 active_stages = ["SCORED", "SHORTLISTED", "INTERVIEW", "INTERVIEWED", "OFFER"]
 stage_cols = st.columns(len(active_stages))
 
-for col, stage_name in zip(stage_cols, active_stages):
+for col, stage_name in zip(stage_cols, active_stages, strict=False):
     with col:
         stage_color = {
             "SCORED": "#38bdf8",
@@ -147,7 +147,7 @@ if has_terminal:
     st.divider()
     st.markdown("**Completed**")
     term_cols = st.columns(3)
-    for col, stage_name in zip(term_cols, terminal):
+    for col, stage_name in zip(term_cols, terminal, strict=False):
         with col:
             items = by_stage.get(stage_name, [])
             st.markdown(f"**{stage_name} ({len(items)})**")

@@ -1,5 +1,5 @@
 """
-red_flags.py  –  Candidate Red Flag Detection Engine.
+red_flags.py  -  Candidate Red Flag Detection Engine.
 
 Analyses candidate profiles for warning signals that warrant deeper scrutiny:
   - Employment gaps (>6 months unexplained)
@@ -40,7 +40,7 @@ class RedFlag:
     title: str  # Short human-readable label
     detail: str  # Full explanation
     evidence: str  # What data triggered this
-    confidence: float  # 0.0–1.0 how sure we are
+    confidence: float  # 0.0-1.0 how sure we are
     suggestion: str  # What the interviewer should ask/check
 
 
@@ -52,7 +52,7 @@ class RedFlagReport:
     warning_count: int
     info_count: int
     risk_level: str  # "high" / "medium" / "low" / "clean"
-    risk_score: float  # 0.0 (clean) – 1.0 (very risky)
+    risk_score: float  # 0.0 (clean) - 1.0 (very risky)
     flags: list[RedFlag]
     summary: str
 
@@ -335,10 +335,9 @@ def _check_skill_inconsistencies(
     unevidenced = []
     for skill in candidate.skills:
         skill_lower = skill.lower()
-        if skill_lower in high_value_skills:
-            # Check if this JD-required skill appears in work descriptions
-            if skill_lower not in exp_text and len(skill_lower) > 2:
-                unevidenced.append(skill)
+        # Check if this JD-required skill appears in work descriptions
+        if skill_lower in high_value_skills and skill_lower not in exp_text and len(skill_lower) > 2:
+            unevidenced.append(skill)
 
     if len(unevidenced) >= 3:
         flags.append(

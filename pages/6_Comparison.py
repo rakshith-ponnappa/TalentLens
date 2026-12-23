@@ -33,7 +33,7 @@ if len(scores) < 2:
 
 names = [s.candidate.name for s in scores]
 selected = st.multiselect(
-    "Select candidates to compare (2–5)",
+    "Select candidates to compare (2-5)",
     names,
     default=names[: min(3, len(names))],
     max_selections=5,
@@ -69,8 +69,8 @@ try:
         dims = [d.name for d in entry.dimensions]
         vals = [d.raw_score for d in entry.dimensions]
         # Close the polygon
-        dims_closed = dims + [dims[0]]
-        vals_closed = vals + [vals[0]]
+        dims_closed = [*dims, dims[0]]
+        vals_closed = [*vals, vals[0]]
 
         fig.add_trace(
             go.Scatterpolar(

@@ -1,5 +1,5 @@
 """
-heuristics.py  –  Rule-based extraction utilities (zero LLM required).
+heuristics.py  -  Rule-based extraction utilities (zero LLM required).
 
 Automatically used when no API key is configured.
 Shared between jd_analyzer.py and resume_parser.py.
@@ -15,7 +15,7 @@ from pathlib import Path
 from models import EducationEntry, ExperienceEntry
 
 # ---------------------------------------------------------------------------
-# Skills Taxonomy  –  (canonical_name, [search_aliases])
+# Skills Taxonomy  -  (canonical_name, [search_aliases])
 # ---------------------------------------------------------------------------
 _SKILL_ENTRIES: list[tuple[str, list[str]]] = [
     # Cloud Platforms
@@ -208,7 +208,7 @@ def extract_skills(text: str) -> set[str]:
     lower = text.lower()
     found: set[str] = set()
     for canonical, aliases in _SKILL_ENTRIES:
-        terms = [canonical] + aliases
+        terms = [canonical, *aliases]
         for term in terms:
             t = term.lower()
             if len(t) <= 3:
@@ -249,7 +249,7 @@ def extract_certs(text: str) -> list[str]:
     lower = _norm_dashes(text.lower())
     found = []
     for name, aliases in _CERT_ENTRIES:
-        for term in [name] + aliases:
+        for term in [name, *aliases]:
             if _norm_dashes(term.lower()) in lower:
                 found.append(name)
                 break
@@ -541,7 +541,7 @@ def extract_name(lines: list[str], email: str = "") -> str:
             continue
 
         # Strip pipe-separated suffixes: "JOHN DOE | Cloud Engineer" → "JOHN DOE"
-        name_part = re.split(r"\s*[|•·–—]\s*", line)[0].strip()
+        name_part = re.split(r"\s*[|•·\u2013\u2014]\s*", line)[0].strip()
         # Strip parenthetical: "John Doe (He/Him)" → "John Doe"
         name_part = re.sub(r"\s*\(.*?\)\s*$", "", name_part).strip()
         # Strip trailing comma + title: "John Doe, MBA" → "John Doe"
@@ -576,7 +576,7 @@ _MON = (
 )
 _DATE_RNG = re.compile(
     rf"(?:From\s+)?({_MON}\.?\s*[\',]?\s*\d{{4}}|\d{{1,2}}/\d{{4}}|\d{{1,2}}-\d{{4}}|\d{{4}}-\d{{2}}|\d{{4}})"
-    rf"\s*(?:–|—|-|~|to)\s*"
+    rf"\s*(?:\u2013|\u2014|-|~|to)\s*"
     rf"({_MON}\.?\s*[\',]?\s*\d{{4}}|\d{{1,2}}/\d{{4}}|\d{{1,2}}-\d{{4}}|\d{{4}}-\d{{2}}|\d{{4}}|"
     rf"[Pp]resent|[Cc]urrent|[Nn]ow|[Tt]ill\s+[Dd]ate|[Oo]ngoing|[Cc]ontinuing)",
     re.I,
@@ -624,7 +624,7 @@ def _guess_company_title(lines: list[str], date_str: str) -> tuple[str, str]:
     """Extract (company, title) from the experience block context lines."""
     date_idx = None
     for i, line in enumerate(lines):
-        if re.search(r"\d{4}", line) and re.search(r"[–—\-]|to\b", line, re.I):
+        if re.search(r"\d{4}", line) and re.search(r"[\u2013\u2014\-]|to\b", line, re.I):
             date_idx = i
             break
 
@@ -654,17 +654,14 @@ def _guess_company_title(lines: list[str], date_str: str) -> tuple[str, str]:
             if re.match(r"^[A-Z][a-zA-Z\s]{2,20}$", comma_parts[1].strip()):
                 # "Company, Location" → check line before for title
                 company = comma_parts[0]
-                if date_idx > 1:
-                    title = lines[date_idx - 2][:70].rstrip(".")
-                else:
-                    title = "Unknown"
+                title = lines[date_idx - 2][:70].rstrip(".") if date_idx > 1 else "Unknown"
                 return company.strip(), title.strip()
             return comma_parts[1].strip(), comma_parts[0].strip()
 
     # Pipe/bullet separated on the same line as date?
     date_line = lines[date_idx]
     parts = re.split(r"\s*[\|•·]\s*", date_line)
-    non_date = [p.strip() for p in parts if p.strip() and not re.search(r"\d{4}.*[–\-]", p)]
+    non_date = [p.strip() for p in parts if p.strip() and not re.search(r"\d{4}.*[\u2013\-]", p)]
     if len(non_date) >= 2:
         return non_date[1], non_date[0]
     if len(non_date) == 1 and date_idx > 0:

@@ -1,5 +1,5 @@
 """
-history.py  –  Persistent screening history with SQLite.
+history.py  -  Persistent screening history with SQLite.
 
 Stores every screening session with all candidate data, scores, agent
 evaluations, and verification results so the collective dashboard can show
@@ -8,6 +8,7 @@ historical trends sorted by date / month / year.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 from pathlib import Path
@@ -236,10 +237,8 @@ def get_candidates_for_session(session_id: int) -> list[dict]:
                 "agent_consensus",
                 "experience_json",
             ):
-                try:
+                with contextlib.suppress(json.JSONDecodeError, TypeError):
                     d[key] = json.loads(d[key])
-                except (json.JSONDecodeError, TypeError):
-                    pass
             result.append(d)
         return result
     finally:
@@ -271,10 +270,8 @@ def get_all_candidates() -> list[dict]:
                 "agent_consensus",
                 "experience_json",
             ):
-                try:
+                with contextlib.suppress(json.JSONDecodeError, TypeError):
                     d[key] = json.loads(d[key])
-                except (json.JSONDecodeError, TypeError):
-                    pass
             result.append(d)
         return result
     finally:
@@ -353,10 +350,8 @@ def get_candidate_history(name: str) -> list[dict]:
                 "agent_consensus",
                 "experience_json",
             ):
-                try:
+                with contextlib.suppress(json.JSONDecodeError, TypeError):
                     d[key] = json.loads(d[key])
-                except (json.JSONDecodeError, TypeError):
-                    pass
             result.append(d)
         return result
     finally:
@@ -516,10 +511,8 @@ def get_all_jds() -> list[dict]:
         for r in rows:
             d = dict(r)
             for key in ("jd_data", "tags"):
-                try:
+                with contextlib.suppress(json.JSONDecodeError, TypeError):
                     d[key] = json.loads(d[key])
-                except (json.JSONDecodeError, TypeError):
-                    pass
             result.append(d)
         return result
     finally:
@@ -535,10 +528,8 @@ def get_jd(jd_id: int) -> dict | None:
             return None
         d = dict(row)
         for key in ("jd_data", "tags"):
-            try:
+            with contextlib.suppress(json.JSONDecodeError, TypeError):
                 d[key] = json.loads(d[key])
-            except (json.JSONDecodeError, TypeError):
-                pass
         return d
     finally:
         conn.close()
@@ -570,7 +561,7 @@ def update_jd(
             params.append(json.dumps(tags))
         params.append(jd_id)
         conn.execute(
-            f"UPDATE saved_jds SET {', '.join(updates)} WHERE id = ?",
+            f"UPDATE saved_jds SET {', '.join(updates)} WHERE id = ?",  # noqa: S608 - fixed column names, bound values
             params,
         )
         conn.commit()

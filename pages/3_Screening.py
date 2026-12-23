@@ -67,7 +67,7 @@ if st.button("🚀 Screen All Resumes", type="primary", use_container_width=True
     red_flag_reports = {}
     verifications = {}
 
-    for i, f in enumerate(uploaded_files):
+    for f in uploaded_files:
         # Save temp file
         tmp_path = tmp_dir / f.name
         tmp_path.write_bytes(f.read())
@@ -122,8 +122,8 @@ if st.button("🚀 Screen All Resumes", type="primary", use_container_width=True
 
                 update_score(pid, score.overall_score, score.grade)
                 pipe_transition(pid, Stage.SCORED)
-            except Exception:
-                pass
+            except Exception as e:
+                st.warning(f"Pipeline status not updated for {candidate.name}: {e}")
 
     # Rank
     ranked = rank_candidates(scores)

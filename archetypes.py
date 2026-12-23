@@ -1,22 +1,22 @@
 """
-archetypes.py  –  Role Archetype Classification.
+archetypes.py  -  Role Archetype Classification.
 
 Classifies JDs into role archetypes to enable targeted scoring,
 tailored interview questions, and better matching heuristics.
 
 Archetypes:
-  1. Cloud/DevOps Engineer    – IaC, CI/CD, containers, cloud platforms
-  2. Platform Engineer        – Internal platforms, developer experience, SRE
-  3. SRE/Reliability Engineer – Observability, incident response, SLOs
-  4. Cloud Architect          – Design, multi-cloud, enterprise architecture
-  5. Security Engineer        – AppSec, compliance, IAM, zero trust
-  6. Data Engineer            – Pipelines, warehouses, streaming, ETL
-  7. Backend Engineer         – APIs, microservices, databases, system design
-  8. Full-Stack Engineer      – Frontend + backend, web frameworks
-  9. AI/ML Engineer           – Models, LLMs, MLOps, data science
-  10. Engineering Manager     – Leadership, delivery, people management
-  11. Solutions Architect     – Pre-sales, customer-facing, integration
-  12. QA/Test Engineer        – Automation, testing frameworks, quality
+  1. Cloud/DevOps Engineer    - IaC, CI/CD, containers, cloud platforms
+  2. Platform Engineer        - Internal platforms, developer experience, SRE
+  3. SRE/Reliability Engineer - Observability, incident response, SLOs
+  4. Cloud Architect          - Design, multi-cloud, enterprise architecture
+  5. Security Engineer        - AppSec, compliance, IAM, zero trust
+  6. Data Engineer            - Pipelines, warehouses, streaming, ETL
+  7. Backend Engineer         - APIs, microservices, databases, system design
+  8. Full-Stack Engineer      - Frontend + backend, web frameworks
+  9. AI/ML Engineer           - Models, LLMs, MLOps, data science
+  10. Engineering Manager     - Leadership, delivery, people management
+  11. Solutions Architect     - Pre-sales, customer-facing, integration
+  12. QA/Test Engineer        - Automation, testing frameworks, quality
 
 Each JD can match 1-2 archetypes (primary + secondary).
 """
@@ -35,7 +35,7 @@ from models import JDCriteria
 @dataclass
 class ArchetypeMatch:
     archetype: str
-    confidence: float  # 0.0–1.0
+    confidence: float  # 0.0-1.0
     matched_signals: list[str]  # Which keywords/patterns matched
     description: str
     interview_focus: list[str]  # What to probe for this archetype
@@ -522,7 +522,6 @@ def classify_role(jd: JDCriteria) -> ArchetypeResult:
 
     # Determine complexity
     is_leadership = primary_name == "Engineering Manager" or "lead" in jd.title.lower()
-    is_ic = not is_leadership
     role_complexity = "leadership" if is_leadership else "individual_contributor"
     if is_leadership and secondary and secondary.archetype != "Engineering Manager":
         role_complexity = "hybrid"
@@ -569,8 +568,7 @@ def _suggest_panel(
         if sec_panel and sec_panel not in panel:
             panel.append(sec_panel)
 
-    if complexity in ("leadership", "hybrid"):
-        if "HR Business Partner" not in panel:
-            panel.append("HR Business Partner")
+    if complexity in ("leadership", "hybrid") and "HR Business Partner" not in panel:
+        panel.append("HR Business Partner")
 
     return panel

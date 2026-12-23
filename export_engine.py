@@ -1,5 +1,5 @@
 """
-export_engine.py  –  Multi-Format Report Export Engine.
+export_engine.py  -  Multi-Format Report Export Engine.
 
 Generates professional reports in multiple formats:
   - PDF   (via WeasyPrint HTML→PDF or reportlab fallback)
@@ -20,7 +20,8 @@ from __future__ import annotations
 import csv
 import io
 import json
-from datetime import datetime
+import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 from models import CandidateScore, JDCriteria
@@ -100,7 +101,7 @@ def export_comparative_report(
         return str(path)
     elif fmt == "json":
         data = {
-            "generated_at": datetime.utcnow().isoformat() + "Z",
+            "generated_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "job_title": jd.title,
             "total_candidates": len(scores),
             "candidates": [_score_to_summary(s) for s in scores],
@@ -200,7 +201,7 @@ def _candidate_markdown(s: CandidateScore, jd: JDCriteria) -> str:
     )
     for exp in s.candidate.experience:
         lines.append(f"### {exp.title} — {exp.company}")
-        lines.append(f"*{exp.start_date} – {exp.end_date} ({exp.duration_months} months)*")
+        lines.append(f"*{exp.start_date} - {exp.end_date} ({exp.duration_months} months)*")
         if exp.location:
             lines.append(f"📍 {exp.location}")
         if exp.description:
@@ -249,7 +250,7 @@ def _candidate_json(s: CandidateScore, jd: JDCriteria) -> str:
     """Structured JSON export for a single candidate."""
     data = {
         "report_type": "single_candidate",
-        "generated_at": datetime.utcnow().isoformat() + "Z",
+        "generated_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "position": jd.title,
         "candidate": {
             "name": s.candidate.name,
@@ -596,8 +597,6 @@ def _candidate_docx(s: CandidateScore, jd: JDCriteria, path: Path) -> None:
     """Generate a DOCX report for a single candidate."""
     try:
         from docx import Document
-        from docx.enum.text import WD_ALIGN_PARAGRAPH
-        from docx.shared import Inches, Pt, RGBColor
     except ImportError:
         # Fallback: write markdown instead
         md = _candidate_markdown(s, jd)
@@ -607,7 +606,7 @@ def _candidate_docx(s: CandidateScore, jd: JDCriteria, path: Path) -> None:
     doc = Document()
 
     # Title
-    title = doc.add_heading(f"Candidate Report: {s.candidate.name}", level=1)
+    doc.add_heading(f"Candidate Report: {s.candidate.name}", level=1)
     doc.add_paragraph(f"Position: {jd.title}")
     doc.add_paragraph(f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
     doc.add_paragraph(f"Overall Score: {s.overall_score}/100 ({s.grade})")
@@ -648,7 +647,7 @@ def _candidate_docx(s: CandidateScore, jd: JDCriteria, path: Path) -> None:
     doc.add_heading("Experience", level=2)
     for exp in s.candidate.experience:
         doc.add_heading(f"{exp.title} — {exp.company}", level=3)
-        doc.add_paragraph(f"{exp.start_date} – {exp.end_date} ({exp.duration_months} months)")
+        doc.add_paragraph(f"{exp.start_date} - {exp.end_date} ({exp.duration_months} months)")
         if exp.description:
             doc.add_paragraph(exp.description)
 
@@ -761,9 +760,6 @@ def _executive_summary_md(scores: list[CandidateScore], jd: JDCriteria) -> str:
 def _safe_filename(name: str) -> str:
     """Sanitize a name for use in filenames."""
     return re.sub(r"[^\w\-]", "_", name)[:50].strip("_")
-
-
-import re
 
 
 def _html_escape(text: str) -> str:

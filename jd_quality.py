@@ -1,15 +1,15 @@
 """
-jd_quality.py  –  Job Description Quality Analyzer.
+jd_quality.py  -  Job Description Quality Analyzer.
 
 Evaluates the JD itself before using it to screen candidates.
 Helps recruiters write better JDs and flags problematic postings.
 
-Dimensions scored (each 0–100):
-  1. Clarity        – Are requirements specific and unambiguous?
-  2. Completeness   – Does it cover skills, experience, education, comp?
-  3. Realism        – Are expectations achievable (not a "unicorn" JD)?
-  4. Inclusivity    – Free of biased/exclusionary language?
-  5. Attractiveness – Does it sell the role (benefits, growth, culture)?
+Dimensions scored (each 0-100):
+  1. Clarity        - Are requirements specific and unambiguous?
+  2. Completeness   - Does it cover skills, experience, education, comp?
+  3. Realism        - Are expectations achievable (not a "unicorn" JD)?
+  4. Inclusivity    - Free of biased/exclusionary language?
+  5. Attractiveness - Does it sell the role (benefits, growth, culture)?
 
 Overall JD Quality Score = weighted average → A+ to F grade.
 """
@@ -29,15 +29,15 @@ from models import JDCriteria
 @dataclass
 class QualityDimension:
     name: str
-    score: float  # 0–100
-    weight: float  # 0–1 (weights sum to 1.0)
+    score: float  # 0-100
+    weight: float  # 0-1 (weights sum to 1.0)
     issues: list[str]  # Problems found
     suggestions: list[str]  # How to improve
 
 
 @dataclass
 class JDQualityReport:
-    overall_score: float  # 0–100
+    overall_score: float  # 0-100
     grade: str  # A+ through F
     dimensions: list[QualityDimension]
     red_flags: list[str]  # Serious problems

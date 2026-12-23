@@ -1,5 +1,5 @@
 """
-pipeline.py  –  Candidate Pipeline State Management.
+pipeline.py  -  Candidate Pipeline State Management.
 
 Tracks candidates through hiring stages with full audit trail:
   Uploaded → Parsed → Scored → Shortlisted → Interview Scheduled →
@@ -19,7 +19,7 @@ import json
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -27,7 +27,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 
-class Stage(str, Enum):
+class Stage(StrEnum):
     UPLOADED = "uploaded"
     PARSED = "parsed"
     SCORED = "scored"
@@ -404,16 +404,15 @@ def get_transitions(candidate_id: int) -> list[StageTransition]:
 def get_pipeline_stats(session_id: int | None = None) -> PipelineStats:
     conn = _get_conn()
 
-    where = ""
-    params: list = []
-    if session_id is not None:
-        where = "WHERE session_id = ?"
-        params = [session_id]
+    # Static SQL with an optional filter: a NULL session_id means "all sessions".
+    params = {"session_id": session_id}
 
     # Stage counts
     rows = conn.execute(
-        f"SELECT current_stage, COUNT(*) as cnt, AVG(score) as avg_score "
-        f"FROM pipeline_candidates {where} GROUP BY current_stage",
+        """SELECT current_stage, COUNT(*) as cnt, AVG(score) as avg_score
+           FROM pipeline_candidates
+           WHERE :session_id IS NULL OR session_id = :session_id
+           GROUP BY current_stage""",
         params,
     ).fetchall()
 
@@ -459,9 +458,10 @@ def get_pipeline_stats(session_id: int | None = None) -> PipelineStats:
 
     # Top rejection stage
     rej_by_stage = conn.execute(
-        f"""SELECT from_stage, COUNT(*) as cnt FROM pipeline_transitions
+        """SELECT from_stage, COUNT(*) as cnt FROM pipeline_transitions
             WHERE to_stage IN ('rejected', 'withdrawn')
-            {"AND candidate_id IN (SELECT id FROM pipeline_candidates WHERE session_id = ?)" if session_id else ""}
+            AND (:session_id IS NULL OR candidate_id IN
+                 (SELECT id FROM pipeline_candidates WHERE session_id = :session_id))
             GROUP BY from_stage ORDER BY cnt DESC LIMIT 1""",
         params,
     ).fetchone()
@@ -470,11 +470,11 @@ def get_pipeline_stats(session_id: int | None = None) -> PipelineStats:
 
     # Average time to hire
     hire_times = conn.execute(
-        f"""SELECT pc.created_at, pt.timestamp
+        """SELECT pc.created_at, pt.timestamp
             FROM pipeline_candidates pc
             JOIN pipeline_transitions pt ON pt.candidate_id = pc.id
             WHERE pt.to_stage = 'hired'
-            {"AND pc.session_id = ?" if session_id else ""}""",
+            AND (:session_id IS NULL OR pc.session_id = :session_id)""",
         params,
     ).fetchall()
 
@@ -508,11 +508,11 @@ def get_pipeline_stats(session_id: int | None = None) -> PipelineStats:
 def get_stage_distribution(session_id: int | None = None) -> dict[str, int]:
     """Simple stage → count map for dashboard charts."""
     conn = _get_conn()
-    where = "WHERE session_id = ?" if session_id else ""
-    params = [session_id] if session_id else []
     rows = conn.execute(
-        f"SELECT current_stage, COUNT(*) as cnt FROM pipeline_candidates {where} GROUP BY current_stage",
-        params,
+        """SELECT current_stage, COUNT(*) as cnt FROM pipeline_candidates
+           WHERE :session_id IS NULL OR session_id = :session_id
+           GROUP BY current_stage""",
+        {"session_id": session_id},
     ).fetchall()
     conn.close()
     return {r["current_stage"]: r["cnt"] for r in rows}

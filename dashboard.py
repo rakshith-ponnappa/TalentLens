@@ -1,5 +1,5 @@
 """
-dashboard.py  –  Executive-grade resume screening dashboard (Streamlit).
+dashboard.py  -  Executive-grade resume screening dashboard (Streamlit).
 
 Run:  streamlit run dashboard.py
 """
@@ -149,7 +149,7 @@ if "jd_text" not in st.session_state:
 
 
 # ---------------------------------------------------------------------------
-# Sidebar – Upload Phase
+# Sidebar - Upload Phase
 # ---------------------------------------------------------------------------
 with st.sidebar:
     st.markdown("### 📄 Upload Job Description")
@@ -252,8 +252,8 @@ if run_btn:
         for i, cand in enumerate(candidates):
             try:
                 verifications[cand.name] = run_verification(cand, cfg)
-            except Exception:
-                pass
+            except Exception as exc:
+                st.warning(f"Verification failed for {cand.name}, shown as unverified: {exc}")
             progress.progress((i + 1) / len(candidates), text=f"Verified {i + 1}/{len(candidates)}")
         progress.empty()
 
@@ -496,13 +496,13 @@ if scores:
                     b.certifications,
                     b.semantic_similarity,
                 ]
-                radar_pct = [v / m * 100 if m > 0 else 0 for v, m in zip(radar_vals, radar_max)]
+                radar_pct = [v / m * 100 if m > 0 else 0 for v, m in zip(radar_vals, radar_max, strict=True)]
 
                 fig_radar = go.Figure()
                 fig_radar.add_trace(
                     go.Scatterpolar(
-                        r=radar_pct + [radar_pct[0]],
-                        theta=radar_cats + [radar_cats[0]],
+                        r=[*radar_pct, radar_pct[0]],
+                        theta=[*radar_cats, radar_cats[0]],
                         fill="toself",
                         fillcolor="rgba(59, 130, 246, 0.2)",
                         line=dict(color="#3b82f6", width=2),
@@ -627,7 +627,7 @@ if scores:
                 st.markdown("**💼 Work History**")
                 for exp in s.candidate.experience:
                     st.write(
-                        f"• **{exp.title}** at **{exp.company}** ({exp.start_date} – {exp.end_date}, {exp.duration_months} months)"
+                        f"• **{exp.title}** at **{exp.company}** ({exp.start_date} - {exp.end_date}, {exp.duration_months} months)"
                     )
 
             # Certifications

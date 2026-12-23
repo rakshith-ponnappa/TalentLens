@@ -37,7 +37,6 @@ with tab_session:
 
         # Histogram
         try:
-            import plotly.express as px
             import plotly.graph_objects as go
 
             score_vals = [s.overall_score for s in scores]
@@ -87,7 +86,7 @@ with tab_session:
         grade_order = ["A+", "A", "B+", "B", "C", "D", "F"]
 
         cols = st.columns(len(grade_order))
-        for col, g in zip(cols, grade_order):
+        for col, g in zip(cols, grade_order, strict=False):
             count = grades.get(g, 0)
             with col:
                 grade_colors = {
@@ -145,7 +144,7 @@ with tab_session:
 
             risk_colors = {"high": "#ef4444", "medium": "#eab308", "low": "#22c55e", "clean": "#38bdf8"}
             cols = st.columns(4)
-            for col, level in zip(cols, ["high", "medium", "low", "clean"]):
+            for col, level in zip(cols, ["high", "medium", "low", "clean"], strict=True):
                 with col:
                     color = risk_colors[level]
                     st.markdown(

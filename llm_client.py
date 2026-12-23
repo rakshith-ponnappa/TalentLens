@@ -1,5 +1,5 @@
 """
-llm_client.py  –  Thin wrapper around OpenAI / Anthropic.
+llm_client.py  -  Thin wrapper around OpenAI / Anthropic.
 Provides a single call_llm(prompt, system) → str function.
 Falls back to a pattern-only mode if no API key is configured.
 """
@@ -18,7 +18,7 @@ from config import Config
 
 
 class NoLLMKeyError(RuntimeError):
-    """Raised when no LLM API key is configured – triggers heuristic fallback."""
+    """Raised when no LLM API key is configured - triggers heuristic fallback."""
 
 
 # --------------------------------------------------------------------------
@@ -70,8 +70,8 @@ def _openai(prompt: str, system: str, cfg: Config) -> str:
             temperature=0.0,
         )
         return response.choices[0].message.content or ""
-    except OAIAuthError:
-        raise NoLLMKeyError("OpenAI API key is invalid or expired. Falling back to heuristic mode.")
+    except OAIAuthError as exc:
+        raise NoLLMKeyError("OpenAI API key is invalid or expired. Falling back to heuristic mode.") from exc
 
 
 def _anthropic(prompt: str, system: str, cfg: Config) -> str:
@@ -90,5 +90,5 @@ def _anthropic(prompt: str, system: str, cfg: Config) -> str:
             messages=[{"role": "user", "content": prompt}],
         )
         return message.content[0].text
-    except AnthAuthError:
-        raise NoLLMKeyError("Anthropic API key is invalid or expired. Falling back to heuristic mode.")
+    except AnthAuthError as exc:
+        raise NoLLMKeyError("Anthropic API key is invalid or expired. Falling back to heuristic mode.") from exc

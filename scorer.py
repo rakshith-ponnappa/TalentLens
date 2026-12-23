@@ -1,13 +1,13 @@
 """
-scorer.py  –  Score and rank candidates against a JD.
+scorer.py  -  Score and rank candidates against a JD.
 
 Scoring components (configurable weights, default sum = 100):
-  1. Required skills match   – 35 pts
-  2. Preferred skills match  – 15 pts
-  3. Experience years        – 25 pts
-  4. Education level         – 10 pts
-  5. Certifications          – 10 pts
-  6. Semantic similarity     –  5 pts  (sentence-transformers, graceful fallback)
+  1. Required skills match   - 35 pts
+  2. Preferred skills match  - 15 pts
+  3. Experience years        - 25 pts
+  4. Education level         - 10 pts
+  5. Certifications          - 10 pts
+  6. Semantic similarity     -  5 pts  (sentence-transformers, graceful fallback)
 """
 
 from __future__ import annotations
@@ -134,15 +134,12 @@ def _skill_match(candidate_skills: list[str], target: str, resume_text: str) -> 
     }
     for canonical, alias_list in aliases.items():
         if t_norm == canonical or t_norm in alias_list:
-            check_terms = [canonical] + alias_list
+            check_terms = [canonical, *alias_list]
             if any(term in text_lower for term in check_terms):
                 return True
 
     # Plain text match in resume (for skills not explicitly listed)
-    if t_norm in text_lower:
-        return True
-
-    return False
+    return t_norm in text_lower
 
 
 def _match_skills(
@@ -169,7 +166,7 @@ def _score_experience(actual_years: float, jd: JDCriteria, weight: int) -> float
     max_req = jd.max_experience_years
 
     if min_req == 0:
-        # No experience requirement – give full score
+        # No experience requirement - give full score
         return float(weight)
 
     if actual_years >= min_req:
@@ -178,7 +175,7 @@ def _score_experience(actual_years: float, jd: JDCriteria, weight: int) -> float
             return weight * 0.85
         return float(weight)
 
-    # Partial credit – proportional to how close they are
+    # Partial credit - proportional to how close they are
     ratio = actual_years / min_req
     return weight * ratio
 

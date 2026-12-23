@@ -1,11 +1,11 @@
 """
-report_generator.py  –  Rich terminal output + JSON / Markdown export.
+report_generator.py  -  Rich terminal output + JSON / Markdown export.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from rich import box
@@ -76,7 +76,7 @@ def print_rankings(scores: list[CandidateScore]) -> None:
 
         li = s.verification.linkedin
         li_str = (
-            "[green]✓[/green]" if (li and li.url_resolves) else "[red]✗[/red]" if (li and li.url) else "[dim]–[/dim]"
+            "[green]✓[/green]" if (li and li.url_resolves) else "[red]✗[/red]" if (li and li.url) else "[dim]-[/dim]"
         )
 
         ident = s.verification.identity
@@ -85,7 +85,7 @@ def print_rankings(scores: list[CandidateScore]) -> None:
             id_style = "green" if id_score >= 0.6 else "yellow" if id_score >= 0.4 else "red"
             id_str = f"[{id_style}]{id_score:.0%}[/{id_style}]"
         else:
-            id_str = "[dim]–[/dim]"
+            id_str = "[dim]-[/dim]"
 
         req_pct = len(s.matched_required_skills) / max(
             len(s.matched_required_skills) + len(s.missing_required_skills), 1
@@ -105,7 +105,7 @@ def print_rankings(scores: list[CandidateScore]) -> None:
             if co_verified == co_total and co_total > 0
             else f"[yellow]{co_verified}/{co_total}[/yellow]"
             if co_total > 0
-            else "[dim]–[/dim]"
+            else "[dim]-[/dim]"
         )
 
         table.add_row(
@@ -126,7 +126,7 @@ def print_rankings(scores: list[CandidateScore]) -> None:
 
 
 def print_candidate_detail(s: CandidateScore) -> None:
-    console.rule(f"[bold cyan]#{s.rank} – {s.candidate.name}[/bold cyan]")
+    console.rule(f"[bold cyan]#{s.rank} - {s.candidate.name}[/bold cyan]")
 
     # Score breakdown
     b = s.breakdown
@@ -162,7 +162,7 @@ def print_candidate_detail(s: CandidateScore) -> None:
         for co in s.verification.companies:
             status = "[green]✓[/green]" if co.found else "[red]✗[/red]"
             console.print(
-                f"    {status} {escape(co.name)} – {co.company_type}"
+                f"    {status} {escape(co.name)} - {co.company_type}"
                 f" | {co.employee_count} employees"
                 f" | Legit score: {co.legitimacy_score:.0%}" + (f" [{co.status}]" if co.status != "Unknown" else "")
             )
@@ -202,7 +202,7 @@ def print_candidate_detail(s: CandidateScore) -> None:
             if em.domain_matches_employer:
                 console.print("      [green]✓ Domain matches a claimed employer[/green]")
             if em.domain_type == "Disposable":
-                console.print("      [red]⚠ Disposable email – high risk[/red]")
+                console.print("      [red]⚠ Disposable email - high risk[/red]")
 
         # Education
         if ident.education:
@@ -242,7 +242,7 @@ def print_candidate_detail(s: CandidateScore) -> None:
 
 def export_json(scores: list[CandidateScore], jd: JDCriteria, out_path: Path) -> None:
     data = {
-        "generated_at": datetime.utcnow().isoformat() + "Z",
+        "generated_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "job_title": jd.title,
         "candidates": [_score_to_dict(s) for s in scores],
     }

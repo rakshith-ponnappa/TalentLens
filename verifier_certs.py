@@ -1,13 +1,13 @@
 """
-verifier_certs.py  –  Verify certifications listed on a resume.
+verifier_certs.py  -  Verify certifications listed on a resume.
 
 Multi-layer verification with online fallback:
 
-  Layer 1: Local cert registry        – fast fuzzy match against 28+ known certs
-  Layer 2: Credly badge search        – search Credly for badge/org existence
-  Layer 3: Issuer pattern detection   – detect AWS/Azure/GCP/etc from cert name
-  Layer 4: Issuer website check       – verify cert exists on issuer's site
-  Layer 5: Web search fallback        – DuckDuckGo search for cert legitimacy
+  Layer 1: Local cert registry        - fast fuzzy match against 28+ known certs
+  Layer 2: Credly badge search        - search Credly for badge/org existence
+  Layer 3: Issuer pattern detection   - detect AWS/Azure/GCP/etc from cert name
+  Layer 4: Issuer website check       - verify cert exists on issuer's site
+  Layer 5: Web search fallback        - DuckDuckGo search for cert legitimacy
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def _best_match(cert_name: str) -> dict | None:
     best_score = 0.0
     best_entry = None
     for entry in _REGISTRY:
-        candidates = [entry["name"]] + entry.get("aliases", [])
+        candidates = [entry["name"], *entry.get("aliases", [])]
         for c in candidates:
             ratio = SequenceMatcher(None, cn, _normalise(c)).ratio()
             if ratio > best_score:

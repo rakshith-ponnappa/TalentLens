@@ -1,5 +1,5 @@
 """
-verifier_linkedin.py  –  Verify a LinkedIn profile URL and assess authenticity.
+verifier_linkedin.py  -  Verify a LinkedIn profile URL and assess authenticity.
 
 What we check (all from public data, no login required):
   1. URL resolves (HTTP 200, not authwall redirect)
@@ -121,7 +121,7 @@ def verify_linkedin(url: str, candidate_name: str = "") -> LinkedInVerification:
 
     slug = _extract_slug(url)
     if slug and re.fullmatch(r"[a-z]+-[a-z]+-[a-f0-9]{8}", slug or ""):
-        # Auto-generated LinkedIn slug – less trustworthy
+        # Auto-generated LinkedIn slug - less trustworthy
         red_flags.append("Auto-generated URL slug (profile never customised)")
         score -= 0.05
 
@@ -202,7 +202,7 @@ def _normalise_url(url: str) -> str:
 
 
 def _clean_li_title(title: str) -> str:
-    return re.sub(r"\s*[|–-]\s*LinkedIn\s*$", "", title, flags=re.I).strip()
+    return re.sub(r"\s*[|\u2013-]\s*LinkedIn\s*$", "", title, flags=re.I).strip()
 
 
 def _clean_headline(h: str) -> str:
@@ -246,7 +246,7 @@ def discover_linkedin(
             profile_completeness="Unknown",
             authenticity_score=0.0,
             red_flags=["No name available to search LinkedIn"],
-            notes="Discovery skipped – no candidate name",
+            notes="Discovery skipped - no candidate name",
         )
 
     # ----- Phase 1: Google / Bing search to find profile URLs -----
@@ -274,7 +274,7 @@ def discover_linkedin(
         if found:
             return found
 
-    # Exhausted all strategies – not found
+    # Exhausted all strategies - not found
     methods_tried: list[str] = []
     if email:
         methods_tried.append(f"email ({email})")
@@ -347,7 +347,7 @@ def _validate_profile(
     method: str,
 ) -> LinkedInVerification | None:
     """Fetch a URL, verify name match, return result or None."""
-    html, resolved_url, resolves = _fetch(url)
+    html, _resolved_url, resolves = _fetch(url)
     if not resolves:
         return None
 

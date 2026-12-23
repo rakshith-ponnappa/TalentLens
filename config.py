@@ -1,5 +1,5 @@
 """
-Configuration loader – reads .env, validates weights, exposes typed settings.
+Configuration loader - reads .env, validates weights, exposes typed settings.
 """
 
 from __future__ import annotations

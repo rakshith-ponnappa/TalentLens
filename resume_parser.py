@@ -1,5 +1,5 @@
 """
-resume_parser.py  –  Parse a resume (PDF / DOCX / TXT) into CandidateProfile.
+resume_parser.py  -  Parse a resume (PDF / DOCX / TXT) into CandidateProfile.
 
 Two-stage:
   1. Raw text extraction
@@ -72,8 +72,8 @@ def _read_pdf(path: Path) -> str:
 
         with pdfplumber.open(path) as pdf:
             return "\n".join(page.extract_text() or "" for page in pdf.pages)
-    except ImportError:
-        raise ImportError("Run: pip install pdfplumber")
+    except ImportError as exc:
+        raise ImportError("Run: pip install pdfplumber") from exc
 
 
 def _read_docx(path: Path) -> str:
@@ -93,15 +93,15 @@ def _read_docx(path: Path) -> str:
             if p.text.strip():
                 parts.append(p.text)
         return "\n".join(parts)
-    except ImportError:
-        raise ImportError("Run: pip install python-docx")
+    except ImportError as exc:
+        raise ImportError("Run: pip install python-docx") from exc
 
 
 # --------------------------------------------------------------------------
 # LLM extraction
 # --------------------------------------------------------------------------
 
-_SYSTEM = """You are an expert resume parser. Extract structured information from the 
+_SYSTEM = """You are an expert resume parser. Extract structured information from the
 resume text and return ONLY a JSON object with this exact schema:
 {
   "name": "Full Name",
@@ -194,7 +194,7 @@ def _parse_with_llm(text: str, source_file: str, cfg: Config) -> CandidateProfil
 
 
 def _parse_heuristic(text: str, source_file: str) -> CandidateProfile:
-    """Pattern-based resume extraction – no API key required."""
+    """Pattern-based resume extraction - no API key required."""
     lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
 
     email = heuristics.extract_email(text)

@@ -1,24 +1,24 @@
 """
-agents.py  –  Multi-Agent Candidate Evaluation System.
+agents.py  -  Multi-Agent Candidate Evaluation System.
 
 Eleven specialised agent personas evaluate each candidate from their unique
 perspective, then collaborate to produce a consensus assessment.
 
 Agent Personas:
   Software & Architecture:
-    1. Application Architect      –  technical depth, system design, scalability
-    2. Product Owner              –  delivery, domain fit, stakeholder skills
-    3. Security Architect         –  security posture, compliance, risk awareness
-    4. QA Architect               –  quality practices, testing, reliability
-    5. SRE Engineer               –  ops expertise, observability, incident handling
+    1. Application Architect      -  technical depth, system design, scalability
+    2. Product Owner              -  delivery, domain fit, stakeholder skills
+    3. Security Architect         -  security posture, compliance, risk awareness
+    4. QA Architect               -  quality practices, testing, reliability
+    5. SRE Engineer               -  ops expertise, observability, incident handling
   Cloud & AWS:
-    6. Cloud Solutions Architect   –  AWS architecture, services breadth, design patterns
-    7. AWS Migration Engineer      –  migration strategy, 6Rs, AWS migration tools
-    8. Cloud Operations Engineer   –  day-2 ops, cost optimization, monitoring
-    9. AWS Platform Engineer       –  IaC, CI/CD, container orchestration, security
+    6. Cloud Solutions Architect   -  AWS architecture, services breadth, design patterns
+    7. AWS Migration Engineer      -  migration strategy, 6Rs, AWS migration tools
+    8. Cloud Operations Engineer   -  day-2 ops, cost optimization, monitoring
+    9. AWS Platform Engineer       -  IaC, CI/CD, container orchestration, security
   People & Hiring:
-   10. HR Manager                 –  culture fit, career progression, retention risk
-   11. Recruiting Engineer        –  role alignment, market fit, talent assessment
+   10. HR Manager                 -  culture fit, career progression, retention risk
+   11. Recruiting Engineer        -  role alignment, market fit, talent assessment
 
 Each agent produces a structured evaluation (score + rationale).  A moderator
 synthesises all perspectives into a final consensus.
@@ -27,6 +27,7 @@ synthesises all perspectives into a final consensus.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 from models import CandidateProfile, CandidateScore, JDCriteria, VerificationResults
 
@@ -487,7 +488,7 @@ _AWS_PLATFORM_SKILLS = {
 class _BaseAgent:
     name: str = ""
     persona: str = ""
-    focus_skills: set[str] = set()
+    focus_skills: ClassVar[set[str]] = set()
     weight: float = 0.2  # default equal weight
 
     def evaluate(
@@ -928,7 +929,7 @@ class SREEngineerAgent(_BaseAgent):
             questions.append("Describe your experience with production incidents and on-call rotations.")
 
         # Automation
-        auto_langs = [l for l in ["python", "golang", "bash", "powershell"] if l in resume_lower]
+        auto_langs = [lang for lang in ["python", "golang", "bash", "powershell"] if lang in resume_lower]
         if auto_langs:
             strengths.append(f"Automation scripting: {', '.join(auto_langs)}")
         else:
@@ -1055,8 +1056,6 @@ class RecruitingEngineerAgent(_BaseAgent):
             domain_missing,
             base_score,
         )
-
-        resume_lower = candidate.raw_text.lower()
 
         # Role-candidate alignment
         jd_title_words = set(jd.title.lower().split()) - {"the", "a", "an", "and", "or", "of", "for", "in", "at"}
@@ -1519,7 +1518,7 @@ class AWSPlatformEngineerAgent(_BaseAgent):
             strengths.append("Some AWS security tooling experience")
 
         # Automation / scripting
-        auto_langs = [l for l in ["python", "bash", "powershell", "golang", "typescript"] if l in resume_lower]
+        auto_langs = [lang for lang in ["python", "bash", "powershell", "golang", "typescript"] if lang in resume_lower]
         if auto_langs:
             strengths.append(f"Platform automation languages: {', '.join(auto_langs)}")
         else:
@@ -1582,10 +1581,7 @@ def evaluate_candidate(
             empty, all 11 agents are evaluated.  When a subset is provided
             only those agents participate and weights are renormalised.
     """
-    if selected_agents:
-        agents_to_run = [a for a in _ALL_AGENTS if a.name in selected_agents]
-    else:
-        agents_to_run = list(_ALL_AGENTS)
+    agents_to_run = [a for a in _ALL_AGENTS if a.name in selected_agents] if selected_agents else list(_ALL_AGENTS)
 
     # Renormalise weights so they still sum to 1.0 when a subset is used
     raw_weight_sum = sum(a.weight for a in agents_to_run)
@@ -1643,12 +1639,8 @@ def evaluate_candidate(
     sre_ev = next((e for e in evaluations if e.agent_name == "SRE Engineer"), None)
     hr_ev = next((e for e in evaluations if e.agent_name == "HR Manager"), None)
     qa_ev = next((e for e in evaluations if e.agent_name == "QA Architect"), None)
-    po_ev = next((e for e in evaluations if e.agent_name == "Product Owner"), None)
     rec_ev = next((e for e in evaluations if e.agent_name == "Recruiting Engineer"), None)
     cloud_ev = next((e for e in evaluations if e.agent_name == "Cloud Solutions Architect"), None)
-    mig_ev = next((e for e in evaluations if e.agent_name == "AWS Migration Engineer"), None)
-    cops_ev = next((e for e in evaluations if e.agent_name == "Cloud Operations Engineer"), None)
-    plat_ev = next((e for e in evaluations if e.agent_name == "AWS Platform Engineer"), None)
 
     for ev in evaluations:
         old_score = ev.score
@@ -1670,39 +1662,47 @@ def evaluate_candidate(
             reasons.append(f"SRE flags ops immaturity ({sre_ev.score}/100)")
 
         # --- HR retention risk affects all ---
-        if hr_ev and any("retention" in c.lower() for c in hr_ev.concerns):
-            if ev.agent_name != "HR Manager":
-                adjustment -= 2
-                reasons.append("HR flagged retention risk")
+        if hr_ev and any("retention" in c.lower() for c in hr_ev.concerns) and ev.agent_name != "HR Manager":
+            adjustment -= 2
+            reasons.append("HR flagged retention risk")
 
         # --- Quality gaps affect delivery assessments ---
-        if qa_ev and qa_ev.score < 45:
-            if ev.agent_name in ("Product Owner", "Application Architect", "SRE Engineer"):
-                adjustment -= 3
-                reasons.append(f"QA flagged quality gaps ({qa_ev.score}/100)")
+        if qa_ev and qa_ev.score < 45 and ev.agent_name in ("Product Owner", "Application Architect", "SRE Engineer"):
+            adjustment -= 3
+            reasons.append(f"QA flagged quality gaps ({qa_ev.score}/100)")
 
         # --- Strong architecture boosts cloud/ops confidence ---
-        if arch_ev and arch_ev.score >= 80:
-            if ev.agent_name in (
+        if (
+            arch_ev
+            and arch_ev.score >= 80
+            and ev.agent_name
+            in (
                 "Cloud Solutions Architect",
                 "AWS Platform Engineer",
                 "Cloud Operations Engineer",
                 "SRE Engineer",
-            ):
-                adjustment += 3
-                reasons.append(f"Architect confirmed strong foundation ({arch_ev.score}/100)")
+            )
+        ):
+            adjustment += 3
+            reasons.append(f"Architect confirmed strong foundation ({arch_ev.score}/100)")
 
         # --- Strong cloud skills boost migration/platform ---
-        if cloud_ev and cloud_ev.score >= 75:
-            if ev.agent_name in ("AWS Migration Engineer", "AWS Platform Engineer", "Cloud Operations Engineer"):
-                adjustment += 2
-                reasons.append(f"Cloud architect endorses cloud competency ({cloud_ev.score}/100)")
+        if (
+            cloud_ev
+            and cloud_ev.score >= 75
+            and ev.agent_name in ("AWS Migration Engineer", "AWS Platform Engineer", "Cloud Operations Engineer")
+        ):
+            adjustment += 2
+            reasons.append(f"Cloud architect endorses cloud competency ({cloud_ev.score}/100)")
 
         # --- Recruiter sees overqualification → temper enthusiasm ---
-        if rec_ev and any("overqualified" in c.lower() for c in rec_ev.concerns):
-            if ev.agent_name in ("HR Manager", "Product Owner"):
-                adjustment -= 2
-                reasons.append("Recruiter flagged overqualification risk")
+        if (
+            rec_ev
+            and any("overqualified" in c.lower() for c in rec_ev.concerns)
+            and ev.agent_name in ("HR Manager", "Product Owner")
+        ):
+            adjustment -= 2
+            reasons.append("Recruiter flagged overqualification risk")
 
         # --- Panel consensus drag: if agent is far from average, pull toward center ---
         if abs(ev.score - avg_r1) > 20:

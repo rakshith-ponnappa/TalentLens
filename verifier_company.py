@@ -1,24 +1,25 @@
 """
-verifier_company.py  –  Verify whether companies listed on a resume are legitimate.
+verifier_company.py  -  Verify whether companies listed on a resume are legitimate.
 
 Multi-layer online verification (no paid API keys required):
 
-  Layer 1: Known Companies DB      – instant local lookup (58+ entries)
-  Layer 2: OpenCorporates API      – company registration data, jurisdiction, status
-  Layer 3: LinkedIn company page   – employee count, existence
-  Layer 4: Wikipedia / Wikidata    – encyclopaedia entries confirm major companies
-  Layer 5: GitHub organization     – tech companies usually have GitHub orgs
-  Layer 6: Company domain check    – resolve companyname.com, check TLS cert age
-  Layer 7: Glassdoor / Indeed      – job postings confirm active employers
-  Layer 8: DuckDuckGo search       – catch-all web presence confirmation
-  Layer 9: Crunchbase (public)     – startup funding & existence data
+  Layer 1: Known Companies DB      - instant local lookup (58+ entries)
+  Layer 2: OpenCorporates API      - company registration data, jurisdiction, status
+  Layer 3: LinkedIn company page   - employee count, existence
+  Layer 4: Wikipedia / Wikidata    - encyclopaedia entries confirm major companies
+  Layer 5: GitHub organization     - tech companies usually have GitHub orgs
+  Layer 6: Company domain check    - resolve companyname.com, check TLS cert age
+  Layer 7: Glassdoor / Indeed      - job postings confirm active employers
+  Layer 8: DuckDuckGo search       - catch-all web presence confirmation
+  Layer 9: Crunchbase (public)     - startup funding & existence data
 
-Legitimacy score (0.0 – 1.0) is computed from all signals combined.
+Legitimacy score (0.0 - 1.0) is computed from all signals combined.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import re
 import socket
 import ssl
@@ -30,6 +31,8 @@ import requests
 from requests.exceptions import RequestException
 
 from models import CompanyVerification
+
+logger = logging.getLogger(__name__)
 
 _HEADERS = {
     "User-Agent": (
@@ -243,8 +246,9 @@ def _check_opencorporates(name: str, api_key: str) -> dict:
             if inc_date:
                 m = re.search(r"(\d{4})", inc_date)
                 result["founded_year"] = int(m.group(1)) if m else None
-    except (RequestException, Exception):
-        pass
+    except Exception as exc:
+        # Best-effort lookup: a failure means "not confirmed", never a crash.
+        logger.debug("%s lookup failed: %s", __name__, type(exc).__name__)
     return result
 
 
@@ -336,8 +340,9 @@ def _check_wikipedia(company_name: str) -> dict:
                 m = re.search(r"([\d,]+)\s*employees", extract, re.I)
                 if m:
                     result["employee_count"] = m.group(1).replace(",", "")
-    except (RequestException, Exception):
-        pass
+    except Exception as exc:
+        # Best-effort lookup: a failure means "not confirmed", never a crash.
+        logger.debug("%s lookup failed: %s", __name__, type(exc).__name__)
 
     # Wikidata structured data backup
     if result["found"] and (not result["founded_year"] or not result["employee_count"]):
@@ -396,8 +401,9 @@ def _check_wikidata(company_name: str) -> dict:
                 result["employee_count"] = str(int(float(amount.lstrip("+"))))
             except (KeyError, IndexError, ValueError):
                 pass
-    except (RequestException, Exception):
-        pass
+    except Exception as exc:
+        # Best-effort lookup: a failure means "not confirmed", never a crash.
+        logger.debug("%s lookup failed: %s", __name__, type(exc).__name__)
     return result
 
 

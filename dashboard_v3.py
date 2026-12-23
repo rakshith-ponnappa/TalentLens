@@ -1,15 +1,15 @@
 """
-dashboard_v3.py  –  Multi-Page Resume Screening Dashboard (Streamlit).
+dashboard_v3.py  -  Multi-Page Resume Screening Dashboard (Streamlit).
 
 Pages:
-  1. Welcome        –  Landing screen, animated hero, quick stats
-  2. JD Management  –  Create / save / select / edit JDs, AI-assisted creation
-  3. Screening      –  Step-by-step pipeline with progress
-  4. Results        –  Candidate cards, charts, verification
-  5. Agent Panel    –  11-agent grid, radar, discussion
-  6. History        –  Past screenings, search
-  7. Analytics      –  Aggregate stats, trends
-  8. Interview Prep –  Generated questionnaires + DOCX export
+  1. Welcome        -  Landing screen, animated hero, quick stats
+  2. JD Management  -  Create / save / select / edit JDs, AI-assisted creation
+  3. Screening      -  Step-by-step pipeline with progress
+  4. Results        -  Candidate cards, charts, verification
+  5. Agent Panel    -  11-agent grid, radar, discussion
+  6. History        -  Past screenings, search
+  7. Analytics      -  Aggregate stats, trends
+  8. Interview Prep -  Generated questionnaires + DOCX export
 
 Run:  streamlit run dashboard_v3.py
 """
@@ -17,6 +17,7 @@ Run:  streamlit run dashboard_v3.py
 from __future__ import annotations
 
 import json
+import logging
 import pickle
 import sys
 from datetime import datetime
@@ -47,10 +48,13 @@ from history import (
     save_session,
     update_jd,
 )
+from interview_gen import export_questionnaire_docx, generate_questionnaire
 from jd_analyzer import analyze_jd
 from resume_parser import parse_resume
 from scorer import compute_skill_gap, rank_candidates, score_candidate
 from verifier import run_verification
+
+logger = logging.getLogger(__name__)
 
 
 def _cand_key(cand) -> str:
@@ -63,8 +67,6 @@ def _cand_key(cand) -> str:
         return c.source_file if c.source_file else c.name
     return str(cand)
 
-
-from interview_gen import export_questionnaire_docx, generate_questionnaire
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -531,7 +533,8 @@ def _save_state_to_disk():
         with open(_SESSION_FILE, "wb") as f:
             pickle.dump(data, f)
     except Exception:
-        pass  # Non-critical — don't break the app
+        # Non-critical — don't break the app
+        logger.warning("Could not persist session state", exc_info=True)
 
 
 def _restore_state_from_disk():
@@ -560,8 +563,8 @@ def _clear_persisted_state():
     """Clear persisted state from disk and reset session."""
     try:
         _SESSION_FILE.unlink(missing_ok=True)
-    except Exception:
-        pass
+    except OSError:
+        logger.warning("Could not remove persisted session state", exc_info=True)
     for key, default in _DEFAULTS.items():
         if key != "_state_restored":
             st.session_state[key] = default
@@ -939,7 +942,7 @@ if selected_page == "🏠 Welcome":
             "#fbbf24",
         ),
     ]
-    for col, (num, icon, title, desc, color) in zip([w1, w2, w3, w4], features):
+    for col, (num, icon, title, desc, color) in zip([w1, w2, w3, w4], features, strict=False):
         with col:
             st.markdown(
                 f"""
@@ -1012,7 +1015,7 @@ if selected_page == "🏠 Welcome":
     for group_label, agents_info in _agent_groups.items():
         st.caption(group_label)
         cols = st.columns(len(agents_info))
-        for col, (icon, name, desc, weight, color) in zip(cols, agents_info):
+        for col, (icon, name, desc, weight, color) in zip(cols, agents_info, strict=False):
             with col:
                 st.markdown(
                     f"""
@@ -1252,7 +1255,7 @@ elif selected_page == "📄 JD Management":
                     "",
                     "## About the Role",
                     f"We are seeking a {ai_level} {ai_title} to join our {ai_team or 'engineering'} team. "
-                    f"This role requires {ai_exp_min}{'–' + str(ai_exp_max) if ai_exp_max > ai_exp_min else '+'} years of experience.",
+                    f"This role requires {ai_exp_min}{'-' + str(ai_exp_max) if ai_exp_max > ai_exp_min else '+'} years of experience.",
                     "",
                     "## Requirements",
                     "",
@@ -1265,7 +1268,7 @@ elif selected_page == "📄 JD Management":
                     jd_parts.append(f"- {sk}")
                 jd_parts.extend(["", "### Experience", f"- Minimum {ai_exp_min} years of relevant experience"])
                 if ai_exp_max > ai_exp_min:
-                    jd_parts.append(f"- Ideally {ai_exp_min}–{ai_exp_max} years")
+                    jd_parts.append(f"- Ideally {ai_exp_min}-{ai_exp_max} years")
                 jd_parts.extend(["", "### Education", f"- {ai_education} degree or equivalent"])
                 if certs:
                     jd_parts.extend(["", "### Certifications (Preferred)"])
@@ -1507,7 +1510,7 @@ elif selected_page == "🔍 Screening":
             try:
                 increment_jd_use_count(st.session_state.selected_jd_id)
             except Exception:
-                pass
+                logger.warning("Could not update JD use count", exc_info=True)
 
         pipeline_status = st.empty()
 
@@ -1561,8 +1564,8 @@ elif selected_page == "🔍 Screening":
             for i, cand in enumerate(candidates):
                 try:
                     verifications[_cand_key(cand)] = run_verification(cand, cfg)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    st.warning(f"Verification failed for {cand.name}, shown as unverified: {exc}")
                 progress.progress((i + 1) / len(candidates), text=f"✅ Verified {cand.name}")
             progress.empty()
 
@@ -1597,8 +1600,8 @@ elif selected_page == "🔍 Screening":
             try:
                 consensus = agent_results.get(_cand_key(s))
                 questionnaires[_cand_key(s)] = generate_questionnaire(s.candidate, jd, s, consensus)
-            except Exception:
-                pass
+            except Exception as exc:
+                st.warning(f"Interview questions not generated for {s.candidate.name}: {exc}")
         st.session_state.questionnaires = questionnaires
 
         # Save to history
@@ -1848,14 +1851,14 @@ elif selected_page == "📊 Results":
                 b_r.certifications,
                 b_r.semantic_similarity,
             ]
-            pcts_l = [v / m * 100 if m > 0 else 0 for v, m in zip(vals_l, maxes)]
-            pcts_r = [v / m * 100 if m > 0 else 0 for v, m in zip(vals_r, maxes)]
+            pcts_l = [v / m * 100 if m > 0 else 0 for v, m in zip(vals_l, maxes, strict=True)]
+            pcts_r = [v / m * 100 if m > 0 else 0 for v, m in zip(vals_r, maxes, strict=True)]
 
             fig_cmp = go.Figure()
             fig_cmp.add_trace(
                 go.Scatterpolar(
-                    r=pcts_l + [pcts_l[0]],
-                    theta=cats + [cats[0]],
+                    r=[*pcts_l, pcts_l[0]],
+                    theta=[*cats, cats[0]],
                     fill="toself",
                     fillcolor="rgba(59,130,246,0.12)",
                     line=dict(color="#3b82f6", width=2.5),
@@ -1864,8 +1867,8 @@ elif selected_page == "📊 Results":
             )
             fig_cmp.add_trace(
                 go.Scatterpolar(
-                    r=pcts_r + [pcts_r[0]],
-                    theta=cats + [cats[0]],
+                    r=[*pcts_r, pcts_r[0]],
+                    theta=[*cats, cats[0]],
                     fill="toself",
                     fillcolor="rgba(139,92,246,0.12)",
                     line=dict(color="#8b5cf6", width=2.5),
@@ -1889,7 +1892,7 @@ elif selected_page == "📊 Results":
             # Dimension-by-dimension comparison
             st.markdown('<div class="sec-header">📊 Dimension Breakdown</div>', unsafe_allow_html=True)
             dim_rows = []
-            for cat, vl, vr, mx in zip(cats, vals_l, vals_r, maxes):
+            for cat, vl, vr, mx in zip(cats, vals_l, vals_r, maxes, strict=True):
                 winner = "→" if abs(vl - vr) < 0.5 else "◀" if vl > vr else "▶"
                 dim_rows.append(
                     {
@@ -2002,12 +2005,12 @@ elif selected_page == "📊 Results":
                             b.certifications,
                             b.semantic_similarity,
                         ]
-                        pcts = [v / m * 100 if m > 0 else 0 for v, m in zip(vals, maxes)]
+                        pcts = [v / m * 100 if m > 0 else 0 for v, m in zip(vals, maxes, strict=True)]
                         fig_r = go.Figure()
                         fig_r.add_trace(
                             go.Scatterpolar(
-                                r=pcts + [pcts[0]],
-                                theta=cats + [cats[0]],
+                                r=[*pcts, pcts[0]],
+                                theta=[*cats, cats[0]],
                                 fill="toself",
                                 fillcolor="rgba(56,189,248,0.12)",
                                 line=dict(color="#38bdf8", width=2.5),
@@ -2209,7 +2212,7 @@ elif selected_page == "🤖 Agent Panel":
             for row_start in range(0, len(consensus.evaluations), 2):
                 row_evs = consensus.evaluations[row_start : row_start + 2]
                 cols = st.columns(len(row_evs))
-                for col, ev in zip(cols, row_evs):
+                for col, ev in zip(cols, row_evs, strict=False):
                     with col:
                         icon = _agent_icon(ev.agent_name)
                         color_name = _AGENT_COLORS.get(ev.agent_name, "blue")
@@ -2268,8 +2271,8 @@ elif selected_page == "🤖 Agent Panel":
             fig_agent = go.Figure()
             fig_agent.add_trace(
                 go.Scatterpolar(
-                    r=agent_scores + [agent_scores[0]],
-                    theta=agent_names + [agent_names[0]],
+                    r=[*agent_scores, agent_scores[0]],
+                    theta=[*agent_names, agent_names[0]],
                     fill="toself",
                     fillcolor="rgba(56,189,248,0.12)",
                     line=dict(color="#38bdf8", width=2.5),
@@ -2280,7 +2283,7 @@ elif selected_page == "🤖 Agent Panel":
             fig_agent.add_trace(
                 go.Scatterpolar(
                     r=[70] * (len(agent_names) + 1),
-                    theta=agent_names + [agent_names[0]],
+                    theta=[*agent_names, agent_names[0]],
                     fill="none",
                     line=dict(color="rgba(251,191,36,0.3)", width=1, dash="dot"),
                     name="Hire Threshold",
@@ -2433,10 +2436,13 @@ elif selected_page == "📅 History":
         if selected_session:
             hbtn_col1, hbtn_col2 = st.columns([3, 1])
             with hbtn_col2:
-                if st.session_state.scores and st.session_state.get("last_session_id") == selected_session:
-                    if st.button("📊 View in Results", use_container_width=True):
-                        st.session_state.auto_navigate_to = "📊 Results"
-                        st.rerun()
+                if (
+                    st.session_state.scores
+                    and st.session_state.get("last_session_id") == selected_session
+                    and st.button("📊 View in Results", use_container_width=True)
+                ):
+                    st.session_state.auto_navigate_to = "📊 Results"
+                    st.rerun()
 
             try:
                 cands = get_candidates_for_session(selected_session)
@@ -2528,7 +2534,7 @@ elif selected_page == "📈 Analytics":
         ("#c084fc,#f472b6", f"{stats['avg_score']:.1f}" if stats["avg_score"] else "0", "Avg Score", "out of 100"),
         ("#fbbf24,#f97316", f"{stats.get('pass_rate', 0)}%", "Pass Rate", "score ≥ 70"),
     ]
-    for _col, (_grad, _val, _lbl, _sub) in zip([ac1, ac2, ac3, ac4, ac5], _metric_styles):
+    for _col, (_grad, _val, _lbl, _sub) in zip([ac1, ac2, ac3, ac4, ac5], _metric_styles, strict=False):
         with _col:
             st.markdown(
                 f"""
@@ -2552,8 +2558,8 @@ elif selected_page == "📈 Analytics":
         elif top_c is not None:
             try:
                 top_name = dict(top_c).get("name", "N/A")
-            except Exception:
-                pass
+            except (TypeError, ValueError):
+                top_name = "N/A"
         st.markdown(_glass_metric(top_name[:16], "All-Time Top"), unsafe_allow_html=True)
 
     st.markdown("")
@@ -2723,7 +2729,7 @@ elif selected_page == "📈 Analytics":
         # Build per-agent score table across all candidates in current session
         _agent_score_map = {}  # {agent_name: [scores]}
         _agent_rec_map = {}  # {agent_name: {rec: count}}
-        for cand_name, consensus in _current_agent_results.items():
+        for consensus in _current_agent_results.values():
             if hasattr(consensus, "evaluations"):
                 for ev in consensus.evaluations:
                     _agent_score_map.setdefault(ev.agent_name, []).append(ev.score)

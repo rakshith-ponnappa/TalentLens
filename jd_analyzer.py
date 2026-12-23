@@ -1,5 +1,5 @@
 """
-jd_analyzer.py  –  Parse a Job Description into a structured JDCriteria object.
+jd_analyzer.py  -  Parse a Job Description into a structured JDCriteria object.
 
 Accepts plain text, PDF, or DOCX.
 Uses the LLM to extract criteria; falls back to keyword heuristics if LLM unavailable.
@@ -31,7 +31,7 @@ def analyze_jd(source: str | Path, cfg: Config | None = None) -> JDCriteria:
     try:
         return _parse_with_llm(text, cfg)
     except NoLLMKeyError:
-        print("[heuristic mode] No LLM key – parsing JD with pattern matching.", file=sys.stderr)
+        print("[heuristic mode] No LLM key - parsing JD with pattern matching.", file=sys.stderr)
         return _parse_heuristic(text)
 
 
@@ -59,8 +59,8 @@ def _read_pdf(path: Path) -> str:
 
         with pdfplumber.open(path) as pdf:
             return "\n".join(page.extract_text() or "" for page in pdf.pages)
-    except ImportError:
-        raise ImportError("Run: pip install pdfplumber")
+    except ImportError as exc:
+        raise ImportError("Run: pip install pdfplumber") from exc
 
 
 def _read_docx(path: Path) -> str:
@@ -69,15 +69,15 @@ def _read_docx(path: Path) -> str:
 
         doc = Document(path)
         return "\n".join(p.text for p in doc.paragraphs)
-    except ImportError:
-        raise ImportError("Run: pip install python-docx")
+    except ImportError as exc:
+        raise ImportError("Run: pip install python-docx") from exc
 
 
 # --------------------------------------------------------------------------
 # LLM extraction
 # --------------------------------------------------------------------------
 
-_SYSTEM = """You are an expert HR analyst. Extract structured hiring criteria from the 
+_SYSTEM = """You are an expert HR analyst. Extract structured hiring criteria from the
 given job description. Return ONLY a JSON object with these exact keys:
 {
   "title": "...",
@@ -128,7 +128,7 @@ def _parse_with_llm(text: str, cfg: Config) -> JDCriteria:
 
 
 def _parse_heuristic(text: str) -> JDCriteria:
-    """Pattern-based JD extraction – no API key required."""
+    """Pattern-based JD extraction - no API key required."""
     req_section, pref_section = heuristics.split_jd_sections(text)
 
     all_skills = heuristics.extract_skills(text)

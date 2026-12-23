@@ -1,5 +1,5 @@
 """
-interview_gen.py  –  Generate targeted interview questionnaires.
+interview_gen.py  -  Generate targeted interview questionnaires.
 
 Produces role-specific, skill-gap-aware questions based on:
   1. JD requirements vs candidate skills (gap analysis)
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from models import CandidateProfile, CandidateScore, JDCriteria
 
-# Try importing agent types  –  optional dependency
+# Try importing agent types  -  optional dependency
 try:
     from agents import ConsensusResult
 except ImportError:
@@ -436,7 +436,7 @@ def export_questionnaire_docx(q: InterviewQuestionnaire) -> bytes:
     doc.add_paragraph()
 
     # Sections
-    _DIFFICULTY_COLORS = {
+    difficulty_colors = {
         "Basic": RGBColor(0x10, 0xB9, 0x81),
         "Intermediate": RGBColor(0xF5, 0x9E, 0x0B),
         "Advanced": RGBColor(0xEF, 0x44, 0x44),
@@ -458,7 +458,7 @@ def export_questionnaire_docx(q: InterviewQuestionnaire) -> bytes:
             run_diff = p_q.add_run(f"[{qq.difficulty}] ")
             run_diff.bold = True
             run_diff.font.size = Pt(9)
-            run_diff.font.color.rgb = _DIFFICULTY_COLORS.get(qq.difficulty, RGBColor(0x94, 0xA3, 0xB8))
+            run_diff.font.color.rgb = difficulty_colors.get(qq.difficulty, RGBColor(0x94, 0xA3, 0xB8))
 
             run_question = p_q.add_run(qq.question)
             run_question.font.size = Pt(11)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-main.py  –  Resume Screening Pipeline CLI
+main.py  -  Resume Screening Pipeline CLI
 
 Usage examples:
 
@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
@@ -82,7 +83,7 @@ def jd(
     p = Path(source)
 
     if not p.exists():
-        console.print("[yellow]File not found – treating input as raw text.[/yellow]")
+        console.print("[yellow]File not found - treating input as raw text.[/yellow]")
 
     with console.status("[bold cyan]Analyzing Job Description…[/bold cyan]"):
         jd_criteria = analyze_jd(source, cfg)
@@ -95,7 +96,7 @@ def jd(
 
 @app.command()
 def screen(
-    resumes: list[str] = typer.Argument(..., help="Resume files (PDF/DOCX/TXT)"),
+    resumes: Annotated[list[str], typer.Argument(help="Resume files (PDF/DOCX/TXT)")],
     jd_source: str = typer.Option(None, "--jd", "-j", help="JD file (uses session if omitted)"),
     no_verify: bool = typer.Option(False, "--no-verify", help="Skip background verification"),
     detail: bool = typer.Option(False, "--detail", "-d", help="Show per-candidate detail"),
@@ -165,8 +166,8 @@ def screen(
 
 @app.command()
 def run(
-    jd_source: str = typer.Option(..., "--jd", "-j", help="JD file path"),
-    resumes: list[str] = typer.Option(..., "--resume", "-r", help="Resume file(s)"),
+    jd_source: Annotated[str, typer.Option("--jd", "-j", help="JD file path")],
+    resumes: Annotated[list[str], typer.Option("--resume", "-r", help="Resume file(s)")],
     no_verify: bool = typer.Option(False, "--no-verify"),
     detail: bool = typer.Option(False, "--detail", "-d"),
     top: int = typer.Option(0, "--top", "-n"),

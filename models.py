@@ -82,7 +82,7 @@ class CompanyVerification:
     company_type: str  # Startup / SME / Enterprise / Fortune500
     founded_year: int | None
     status: str  # Active / Dissolved / Unknown
-    legitimacy_score: float  # 0.0 – 1.0
+    legitimacy_score: float  # 0.0 - 1.0
     notes: str
 
 
@@ -104,7 +104,7 @@ class LinkedInVerification:
     headline: str
     connections_label: str  # "500+" etc.
     profile_completeness: str  # High / Medium / Low
-    authenticity_score: float  # 0.0 – 1.0
+    authenticity_score: float  # 0.0 - 1.0
     red_flags: list[str]
     notes: str
 
@@ -138,14 +138,14 @@ class WebPresenceCheck:
     name_company_cooccurrence: bool  # name + company appear together online
     professional_profiles: list[str]  # URLs of found profiles (GitHub, StackOverflow, etc.)
     red_flags: list[str]
-    presence_score: float  # 0.0 – 1.0
+    presence_score: float  # 0.0 - 1.0
     notes: str
 
 
 @dataclass
 class ExperienceTimeline:
     has_gaps: bool
-    gap_details: list[str]  # "Gap: May 2019 – Jan 2020 (8 months)"
+    gap_details: list[str]  # "Gap: May 2019 - Jan 2020 (8 months)"
     has_overlaps: bool
     overlap_details: list[str]
     total_claimed_years: float
@@ -160,7 +160,7 @@ class IdentityVerification:
     education: list[EducationVerification] = field(default_factory=list)
     web_presence: WebPresenceCheck | None = None
     timeline: ExperienceTimeline | None = None
-    overall_identity_score: float = 0.0  # 0.0 – 1.0
+    overall_identity_score: float = 0.0  # 0.0 - 1.0
     method: str = ""  # "LinkedIn" / "Alternative" / "Partial"
 
 
@@ -170,7 +170,7 @@ class VerificationResults:
     certifications: list[CertVerification] = field(default_factory=list)
     linkedin: LinkedInVerification | None = None
     identity: IdentityVerification | None = None
-    overall_trust_score: float = 0.0  # 0.0 – 1.0
+    overall_trust_score: float = 0.0  # 0.0 - 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -180,7 +180,7 @@ class VerificationResults:
 
 @dataclass
 class ScoreBreakdown:
-    required_skills: float  # 0 – weight
+    required_skills: float  # 0 - weight
     preferred_skills: float
     experience: float
     education: float
@@ -191,7 +191,7 @@ class ScoreBreakdown:
 @dataclass
 class CandidateScore:
     candidate: CandidateProfile
-    overall_score: float  # 0 – 100
+    overall_score: float  # 0 - 100
     similarity_pct: float  # percentage match label
     grade: str  # A+ / A / B+ / B / C / D / F
     breakdown: ScoreBreakdown

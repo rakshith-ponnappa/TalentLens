@@ -131,7 +131,7 @@ if selected_name:
         for name, score, weight in components:
             col_label, col_bar, col_score = st.columns([3, 7, 2])
             with col_label:
-                st.markdown(f"**{name}** (×{weight}%)")
+                st.markdown(f"**{name}** ({weight}%)")
             with col_bar:
                 pct = min(score, 100)
                 color = "#22c55e" if pct >= 70 else "#eab308" if pct >= 50 else "#ef4444"
@@ -239,7 +239,7 @@ if selected_name:
             )
 
             for flag in rf.flags:
-                severity_icon = {"critical": "🔴", "warning": "🟡", "info": "ℹ️"}.get(flag.severity, "⚪")
+                severity_icon = {"critical": "🔴", "warning": "🟡", "info": "🔵"}.get(flag.severity, "⚪")
                 with st.container():
                     st.markdown(f"{severity_icon} **{flag.category}** — {flag.message}")
                     if flag.detail:

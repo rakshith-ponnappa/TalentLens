@@ -1,5 +1,5 @@
 """
-comparator.py  –  Multi-Candidate Comparison Engine.
+comparator.py  -  Multi-Candidate Comparison Engine.
 
 Generates side-by-side comparison matrices, radar charts data,
 and gap analysis across multiple candidates.
@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from models import CandidateScore, JDCriteria
+from red_flags import RedFlagReport
 
 # ---------------------------------------------------------------------------
 # Data classes
@@ -33,8 +34,8 @@ from models import CandidateScore, JDCriteria
 @dataclass
 class DimensionScore:
     name: str
-    weight: float  # 0–1
-    raw_score: float  # 0–100
+    weight: float  # 0-1
+    raw_score: float  # 0-100
     weighted_score: float  # raw * weight
     detail: str
 
@@ -42,7 +43,7 @@ class DimensionScore:
 @dataclass
 class CandidateComparison:
     name: str
-    overall_composite: float  # 0–100 weighted across all dimensions
+    overall_composite: float  # 0-100 weighted across all dimensions
     grade: str
     dimensions: list[DimensionScore]
     strengths: list[str]  # Top 3 dimensions

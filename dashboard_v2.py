@@ -1,12 +1,12 @@
 """
-dashboard.py  –  Collective Resume Screening Dashboard (Streamlit).
+dashboard.py  -  Collective Resume Screening Dashboard (Streamlit).
 
 Tabs:
-  1. Screen          –  Upload JD + resumes, run pipeline
-  2. Agent Panel     –  Multi-agent evaluation with discussion
-  3. History         –  All past screenings, sortable by date/month/year
-  4. Analytics       –  Aggregate statistics, trends, grade distribution
-  5. Interview Prep  –  Generated questionnaires per candidate
+  1. Screen          -  Upload JD + resumes, run pipeline
+  2. Agent Panel     -  Multi-agent evaluation with discussion
+  3. History         -  All past screenings, sortable by date/month/year
+  4. Analytics       -  Aggregate statistics, trends, grade distribution
+  5. Interview Prep  -  Generated questionnaires per candidate
 
 Run:  streamlit run dashboard.py
 """
@@ -245,8 +245,8 @@ if run_btn:
         for i, cand in enumerate(candidates):
             try:
                 verifications[cand.name] = run_verification(cand, cfg)
-            except Exception:
-                pass
+            except Exception as exc:
+                st.warning(f"Verification failed for {cand.name}, shown as unverified: {exc}")
             progress.progress((i + 1) / len(candidates), text=f"Verified {i + 1}/{len(candidates)}")
         progress.empty()
 
@@ -277,8 +277,8 @@ if run_btn:
         try:
             consensus = agent_results.get(s.candidate.name)
             questionnaires[s.candidate.name] = generate_questionnaire(s.candidate, jd, s, consensus)
-        except Exception:
-            pass
+        except Exception as exc:
+            st.warning(f"Interview questions not generated for {s.candidate.name}: {exc}")
     st.session_state.questionnaires = questionnaires
 
     # Save to history
@@ -452,12 +452,12 @@ with tab_screen:
                         b.certifications,
                         b.semantic_similarity,
                     ]
-                    pcts = [v / m * 100 if m > 0 else 0 for v, m in zip(vals, maxes)]
+                    pcts = [v / m * 100 if m > 0 else 0 for v, m in zip(vals, maxes, strict=True)]
                     fig_r = go.Figure()
                     fig_r.add_trace(
                         go.Scatterpolar(
-                            r=pcts + [pcts[0]],
-                            theta=cats + [cats[0]],
+                            r=[*pcts, pcts[0]],
+                            theta=[*cats, cats[0]],
                             fill="toself",
                             fillcolor="rgba(59,130,246,0.2)",
                             line=dict(color="#3b82f6", width=2),
@@ -660,8 +660,8 @@ with tab_agents:
             fig_agent = go.Figure()
             fig_agent.add_trace(
                 go.Scatterpolar(
-                    r=agent_scores + [agent_scores[0]],
-                    theta=agent_names + [agent_names[0]],
+                    r=[*agent_scores, agent_scores[0]],
+                    theta=[*agent_names, agent_names[0]],
                     fill="toself",
                     fillcolor="rgba(56,189,248,0.2)",
                     line=dict(color="#38bdf8", width=2),

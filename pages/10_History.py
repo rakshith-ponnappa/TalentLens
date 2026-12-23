@@ -131,5 +131,5 @@ try:
             st.metric("DB Size", f"{size_mb:.2f} MB")
         else:
             st.metric("DB Size", "—")
-except Exception:
-    pass
+except Exception as e:
+    st.warning(f"Database stats unavailable: {e}")
