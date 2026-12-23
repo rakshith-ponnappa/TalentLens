@@ -1,28 +1,25 @@
 # Core parsing
-pdfplumber>=0.10.0
-python-docx>=1.1.0
-pydantic>=2.5.0
-python-dotenv>=1.0.0
+pdfplumber>=0.11.11
+python-docx>=1.2.0
+python-dotenv>=1.2.4
 
 # NLP & similarity
-sentence-transformers>=2.6.0
-spacy>=3.7.0
-scikit-learn>=1.4.0
-numpy>=1.26.0
+sentence-transformers>=6.3.0
+scikit-learn>=1.9.1
+numpy>=2.4.6
 
-# LLM
-openai>=1.30.0
-anthropic>=0.25.0
+# LLM (optional at runtime)
+openai>=3.76.1
+anthropic>=2.25.0
 
-# Web verification / scraping
-requests>=2.31.0
-beautifulsoup4>=4.12.0
-lxml>=5.2.0
+# Web verification
+requests>=2.34.2
 
 # CLI & display
-typer>=0.12.0
-rich>=13.7.0
+typer>=0.29.5
+rich>=15.0.0
 
-# Utilities
-python-dateutil>=2.9.0
-phonenumbers>=8.13.0
+# Dashboard
+streamlit>=1.69.0
+plotly>=7.2.0
+pandas>=3.1.2

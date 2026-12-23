@@ -1,5 +1,5 @@
 """
-export_engine.py  –  Multi-Format Report Export Engine.
+export_engine.py  -  Multi-Format Report Export Engine.
 
 Generates professional reports in multiple formats:
   - PDF   (via WeasyPrint HTML→PDF or reportlab fallback)
@@ -14,22 +14,22 @@ Report types:
   - Executive Summary         — 1-page overview for hiring manager
   - Pipeline Report           — current pipeline state + funnel metrics
 """
+
 from __future__ import annotations
 
 import csv
 import io
 import json
-from dataclasses import asdict
-from datetime import datetime
+import re
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Optional
 
 from models import CandidateScore, JDCriteria
-
 
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
+
 
 def export_candidate_report(
     score: CandidateScore,
@@ -101,7 +101,7 @@ def export_comparative_report(
         return str(path)
     elif fmt == "json":
         data = {
-            "generated_at": datetime.utcnow().isoformat() + "Z",
+            "generated_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "job_title": jd.title,
             "total_candidates": len(scores),
             "candidates": [_score_to_summary(s) for s in scores],
@@ -134,23 +134,24 @@ def export_executive_summary(
 # Markdown generators
 # ---------------------------------------------------------------------------
 
+
 def _candidate_markdown(s: CandidateScore, jd: JDCriteria) -> str:
     """Full single-candidate report in Markdown."""
     b = s.breakdown
     lines = [
         f"# Candidate Report: {s.candidate.name}",
-        f"",
+        "",
         f"**Position:** {jd.title}",
         f"**Date:** {datetime.now().strftime('%Y-%m-%d %H:%M')}",
         f"**Overall Score:** {s.overall_score}/100 ({s.grade})",
         f"**Trust Score:** {s.verification.overall_trust_score:.0%}",
-        f"",
-        f"---",
-        f"",
-        f"## Score Breakdown",
-        f"",
-        f"| Component | Score | Max |",
-        f"|-----------|------:|----:|",
+        "",
+        "---",
+        "",
+        "## Score Breakdown",
+        "",
+        "| Component | Score | Max |",
+        "|-----------|------:|----:|",
         f"| Required Skills | {b.required_skills:.1f} | 35 |",
         f"| Preferred Skills | {b.preferred_skills:.1f} | 15 |",
         f"| Experience | {b.experience:.1f} | 25 |",
@@ -158,9 +159,9 @@ def _candidate_markdown(s: CandidateScore, jd: JDCriteria) -> str:
         f"| Certifications | {b.certifications:.1f} | 10 |",
         f"| Semantic Match | {b.semantic_similarity:.1f} | 5 |",
         f"| **Total** | **{s.overall_score:.1f}** | **100** |",
-        f"",
-        f"## Candidate Profile",
-        f"",
+        "",
+        "## Candidate Profile",
+        "",
         f"- **Name:** {s.candidate.name}",
         f"- **Email:** {s.candidate.email}",
         f"- **Phone:** {s.candidate.phone}",
@@ -168,9 +169,9 @@ def _candidate_markdown(s: CandidateScore, jd: JDCriteria) -> str:
         f"- **LinkedIn:** {s.candidate.linkedin_url or 'Not provided'}",
         f"- **GitHub:** {s.candidate.github_url or 'Not provided'}",
         f"- **Total Experience:** {s.candidate.total_experience_years:.1f} years",
-        f"",
-        f"## Skills Analysis",
-        f"",
+        "",
+        "## Skills Analysis",
+        "",
     ]
 
     if s.matched_required_skills:
@@ -192,13 +193,15 @@ def _candidate_markdown(s: CandidateScore, jd: JDCriteria) -> str:
         lines.append("")
 
     # Experience
-    lines.extend([
-        f"## Experience ({len(s.candidate.experience)} roles)",
-        "",
-    ])
+    lines.extend(
+        [
+            f"## Experience ({len(s.candidate.experience)} roles)",
+            "",
+        ]
+    )
     for exp in s.candidate.experience:
         lines.append(f"### {exp.title} — {exp.company}")
-        lines.append(f"*{exp.start_date} – {exp.end_date} ({exp.duration_months} months)*")
+        lines.append(f"*{exp.start_date} - {exp.end_date} ({exp.duration_months} months)*")
         if exp.location:
             lines.append(f"📍 {exp.location}")
         if exp.description:
@@ -206,19 +209,21 @@ def _candidate_markdown(s: CandidateScore, jd: JDCriteria) -> str:
         lines.append("")
 
     # Verification summary
-    lines.extend([
-        "## Verification Summary",
-        "",
-        f"**Overall Trust Score:** {s.verification.overall_trust_score:.0%}",
-        "",
-    ])
+    lines.extend(
+        [
+            "## Verification Summary",
+            "",
+            f"**Overall Trust Score:** {s.verification.overall_trust_score:.0%}",
+            "",
+        ]
+    )
 
     # LinkedIn
     li = s.verification.linkedin
     if li:
         status = "✅ Verified" if li.url_resolves else "❌ Not found"
         lines.append(f"- **LinkedIn:** {status} (authenticity: {li.authenticity_score:.0%})")
-        for flag in (li.red_flags or []):
+        for flag in li.red_flags or []:
             lines.append(f"  - ⚠️ {flag}")
 
     # Companies
@@ -230,7 +235,9 @@ def _candidate_markdown(s: CandidateScore, jd: JDCriteria) -> str:
         lines.append("|---------|----------|------|-----------|------:|")
         for co in s.verification.companies:
             mark = "✅" if co.found else "❌"
-            lines.append(f"| {co.name} | {mark} | {co.company_type} | {co.employee_count} | {co.legitimacy_score:.0%} |")
+            lines.append(
+                f"| {co.name} | {mark} | {co.company_type} | {co.employee_count} | {co.legitimacy_score:.0%} |"
+            )
 
     lines.append("")
     lines.append("---")
@@ -243,7 +250,7 @@ def _candidate_json(s: CandidateScore, jd: JDCriteria) -> str:
     """Structured JSON export for a single candidate."""
     data = {
         "report_type": "single_candidate",
-        "generated_at": datetime.utcnow().isoformat() + "Z",
+        "generated_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "position": jd.title,
         "candidate": {
             "name": s.candidate.name,
@@ -283,21 +290,22 @@ def _candidate_json(s: CandidateScore, jd: JDCriteria) -> str:
 # Comparative reports
 # ---------------------------------------------------------------------------
 
+
 def _comparative_markdown(scores: list[CandidateScore], jd: JDCriteria) -> str:
     """Side-by-side ranking Markdown report."""
     lines = [
-        f"# Comparative Candidate Report",
-        f"",
+        "# Comparative Candidate Report",
+        "",
         f"**Position:** {jd.title}",
         f"**Date:** {datetime.now().strftime('%Y-%m-%d %H:%M')}",
         f"**Candidates Evaluated:** {len(scores)}",
-        f"",
-        f"---",
-        f"",
-        f"## Rankings",
-        f"",
-        f"| # | Candidate | Score | Grade | Req Skills | Experience | Trust |",
-        f"|:-:|-----------|------:|:-----:|-----------:|-----------:|------:|",
+        "",
+        "---",
+        "",
+        "## Rankings",
+        "",
+        "| # | Candidate | Score | Grade | Req Skills | Experience | Trust |",
+        "|:-:|-----------|------:|:-----:|-----------:|-----------:|------:|",
     ]
 
     for s in scores:
@@ -313,27 +321,31 @@ def _comparative_markdown(scores: list[CandidateScore], jd: JDCriteria) -> str:
     # Top candidate detail
     if scores:
         top = scores[0]
-        lines.extend([
-            "",
-            "---",
-            "",
-            f"## Top Candidate: {top.candidate.name}",
-            "",
-            f"**Score:** {top.overall_score}/100 ({top.grade})",
-            f"**Experience:** {top.candidate.total_experience_years:.1f} years",
-            f"**Trust:** {top.verification.overall_trust_score:.0%}",
-            "",
-        ])
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                f"## Top Candidate: {top.candidate.name}",
+                "",
+                f"**Score:** {top.overall_score}/100 ({top.grade})",
+                f"**Experience:** {top.candidate.total_experience_years:.1f} years",
+                f"**Trust:** {top.verification.overall_trust_score:.0%}",
+                "",
+            ]
+        )
         if top.matched_required_skills:
             lines.append(f"**Matched Skills:** {', '.join(top.matched_required_skills)}")
         if top.missing_required_skills:
             lines.append(f"**Missing Skills:** {', '.join(top.missing_required_skills)}")
 
-    lines.extend([
-        "",
-        "---",
-        f"*Generated by TalentLens v3.0 on {datetime.now().strftime('%Y-%m-%d %H:%M')}*",
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            f"*Generated by TalentLens v3.0 on {datetime.now().strftime('%Y-%m-%d %H:%M')}*",
+        ]
+    )
 
     return "\n".join(lines)
 
@@ -343,13 +355,22 @@ def _comparative_csv(scores: list[CandidateScore], jd: JDCriteria) -> str:
     output = io.StringIO()
     writer = csv.writer(output)
 
-    writer.writerow([
-        "Rank", "Name", "Email", "Score", "Grade",
-        "Required Skills Match %", "Experience (yrs)",
-        "Trust Score", "LinkedIn Verified",
-        "Matched Required Skills", "Missing Required Skills",
-        "Source File",
-    ])
+    writer.writerow(
+        [
+            "Rank",
+            "Name",
+            "Email",
+            "Score",
+            "Grade",
+            "Required Skills Match %",
+            "Experience (yrs)",
+            "Trust Score",
+            "LinkedIn Verified",
+            "Matched Required Skills",
+            "Missing Required Skills",
+            "Source File",
+        ]
+    )
 
     for s in scores:
         req_total = len(s.matched_required_skills) + len(s.missing_required_skills)
@@ -357,20 +378,22 @@ def _comparative_csv(scores: list[CandidateScore], jd: JDCriteria) -> str:
 
         li_verified = "Yes" if (s.verification.linkedin and s.verification.linkedin.url_resolves) else "No"
 
-        writer.writerow([
-            s.rank,
-            s.candidate.name,
-            s.candidate.email,
-            f"{s.overall_score:.1f}",
-            s.grade,
-            f"{req_pct:.0f}%",
-            f"{s.candidate.total_experience_years:.1f}",
-            f"{s.verification.overall_trust_score:.0%}",
-            li_verified,
-            "; ".join(s.matched_required_skills),
-            "; ".join(s.missing_required_skills),
-            s.candidate.source_file,
-        ])
+        writer.writerow(
+            [
+                s.rank,
+                s.candidate.name,
+                s.candidate.email,
+                f"{s.overall_score:.1f}",
+                s.grade,
+                f"{req_pct:.0f}%",
+                f"{s.candidate.total_experience_years:.1f}",
+                f"{s.verification.overall_trust_score:.0%}",
+                li_verified,
+                "; ".join(s.matched_required_skills),
+                "; ".join(s.missing_required_skills),
+                s.candidate.source_file,
+            ]
+        )
 
     return output.getvalue()
 
@@ -452,7 +475,7 @@ def _comparative_html(scores: list[CandidateScore], jd: JDCriteria) -> str:
     <div class="meta">
         Position: {_html_escape(jd.title)} &nbsp;|&nbsp;
         Candidates: {len(scores)} &nbsp;|&nbsp;
-        Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}
+        Generated: {datetime.now().strftime("%Y-%m-%d %H:%M")}
     </div>
 </div>
 <table>
@@ -537,14 +560,19 @@ def _candidate_html(s: CandidateScore, jd: JDCriteria) -> str:
 
 <div class="card">
     <h2>Score Breakdown</h2>
-    {"".join(_score_bar_html(label, val, mx) for label, val, mx in [
-        ("Required Skills", b.required_skills, 35),
-        ("Preferred Skills", b.preferred_skills, 15),
-        ("Experience", b.experience, 25),
-        ("Education", b.education, 10),
-        ("Certifications", b.certifications, 10),
-        ("Semantic Match", b.semantic_similarity, 5),
-    ])}
+    {
+        "".join(
+            _score_bar_html(label, val, mx)
+            for label, val, mx in [
+                ("Required Skills", b.required_skills, 35),
+                ("Preferred Skills", b.preferred_skills, 15),
+                ("Experience", b.experience, 25),
+                ("Education", b.education, 10),
+                ("Certifications", b.certifications, 10),
+                ("Semantic Match", b.semantic_similarity, 5),
+            ]
+        )
+    }
 </div>
 
 <div class="card">
@@ -555,7 +583,7 @@ def _candidate_html(s: CandidateScore, jd: JDCriteria) -> str:
     <div>{missing_html or '<span style="color:var(--text-dim)">None</span>'}</div>
 </div>
 
-<div class="footer">Generated by TalentLens v3.0 — {datetime.now().strftime('%Y-%m-%d %H:%M')}</div>
+<div class="footer">Generated by TalentLens v3.0 — {datetime.now().strftime("%Y-%m-%d %H:%M")}</div>
 </body>
 </html>"""
 
@@ -564,12 +592,11 @@ def _candidate_html(s: CandidateScore, jd: JDCriteria) -> str:
 # DOCX generator
 # ---------------------------------------------------------------------------
 
+
 def _candidate_docx(s: CandidateScore, jd: JDCriteria, path: Path) -> None:
     """Generate a DOCX report for a single candidate."""
     try:
         from docx import Document
-        from docx.shared import Inches, Pt, RGBColor
-        from docx.enum.text import WD_ALIGN_PARAGRAPH
     except ImportError:
         # Fallback: write markdown instead
         md = _candidate_markdown(s, jd)
@@ -579,7 +606,7 @@ def _candidate_docx(s: CandidateScore, jd: JDCriteria, path: Path) -> None:
     doc = Document()
 
     # Title
-    title = doc.add_heading(f"Candidate Report: {s.candidate.name}", level=1)
+    doc.add_heading(f"Candidate Report: {s.candidate.name}", level=1)
     doc.add_paragraph(f"Position: {jd.title}")
     doc.add_paragraph(f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
     doc.add_paragraph(f"Overall Score: {s.overall_score}/100 ({s.grade})")
@@ -620,7 +647,7 @@ def _candidate_docx(s: CandidateScore, jd: JDCriteria, path: Path) -> None:
     doc.add_heading("Experience", level=2)
     for exp in s.candidate.experience:
         doc.add_heading(f"{exp.title} — {exp.company}", level=3)
-        doc.add_paragraph(f"{exp.start_date} – {exp.end_date} ({exp.duration_months} months)")
+        doc.add_paragraph(f"{exp.start_date} - {exp.end_date} ({exp.duration_months} months)")
         if exp.description:
             doc.add_paragraph(exp.description)
 
@@ -631,12 +658,14 @@ def _candidate_docx(s: CandidateScore, jd: JDCriteria, path: Path) -> None:
 # PDF generator
 # ---------------------------------------------------------------------------
 
+
 def _candidate_pdf(s: CandidateScore, jd: JDCriteria, path: Path) -> None:
     """Generate PDF from HTML using WeasyPrint or fallback."""
     html_content = _candidate_html(s, jd)
 
     try:
         from weasyprint import HTML
+
         HTML(string=html_content).write_pdf(str(path))
     except ImportError:
         # Fallback: save HTML (user can print to PDF from browser)
@@ -648,26 +677,27 @@ def _candidate_pdf(s: CandidateScore, jd: JDCriteria, path: Path) -> None:
 # Executive summary
 # ---------------------------------------------------------------------------
 
+
 def _executive_summary_md(scores: list[CandidateScore], jd: JDCriteria) -> str:
     """1-page executive summary for hiring managers."""
     total = len(scores)
     avg_score = sum(s.overall_score for s in scores) / max(total, 1)
     top_3 = scores[:3]
-    grade_dist = {}
+    grade_dist: dict[str, int] = {}
     for s in scores:
         grade_dist[s.grade] = grade_dist.get(s.grade, 0) + 1
 
     lines = [
         f"# Executive Summary — {jd.title}",
-        f"",
+        "",
         f"**Date:** {datetime.now().strftime('%Y-%m-%d')}",
         f"**Candidates Screened:** {total}",
         f"**Average Score:** {avg_score:.1f}/100",
         f"**Required Skills:** {len(jd.required_skills)}",
         f"**Experience Required:** {jd.min_experience_years}+ years",
-        f"",
-        f"## Grade Distribution",
-        f"",
+        "",
+        "## Grade Distribution",
+        "",
     ]
 
     for grade in ["A+", "A", "B+", "B", "C", "D", "F"]:
@@ -676,38 +706,48 @@ def _executive_summary_md(scores: list[CandidateScore], jd: JDCriteria) -> str:
             bar = "█" * count
             lines.append(f"  {grade:3s} {bar} ({count})")
 
-    lines.extend([
-        f"",
-        f"## Top Candidates",
-        f"",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Top Candidates",
+            "",
+        ]
+    )
 
     for i, s in enumerate(top_3, 1):
-        lines.extend([
-            f"### {i}. {s.candidate.name} — {s.overall_score:.1f}/100 ({s.grade})",
-            f"- Experience: {s.candidate.total_experience_years:.1f} years",
-            f"- Skills Match: {len(s.matched_required_skills)}/{len(s.matched_required_skills) + len(s.missing_required_skills)} required",
-            f"- Trust: {s.verification.overall_trust_score:.0%}",
-            f"",
-        ])
+        lines.extend(
+            [
+                f"### {i}. {s.candidate.name} — {s.overall_score:.1f}/100 ({s.grade})",
+                f"- Experience: {s.candidate.total_experience_years:.1f} years",
+                f"- Skills Match: {len(s.matched_required_skills)}/{len(s.matched_required_skills) + len(s.missing_required_skills)} required",
+                f"- Trust: {s.verification.overall_trust_score:.0%}",
+                "",
+            ]
+        )
 
-    lines.extend([
-        f"## Recommendation",
-        f"",
-    ])
+    lines.extend(
+        [
+            "## Recommendation",
+            "",
+        ]
+    )
 
     if top_3 and top_3[0].overall_score >= 80:
-        lines.append(f"**Strong candidate pool.** {top_3[0].candidate.name} is a clear frontrunner. Recommend proceeding to interviews immediately.")
+        lines.append(
+            f"**Strong candidate pool.** {top_3[0].candidate.name} is a clear frontrunner. Recommend proceeding to interviews immediately."
+        )
     elif top_3 and top_3[0].overall_score >= 60:
-        lines.append(f"**Moderate match quality.** Consider interviewing top 2-3 candidates while continuing to source.")
+        lines.append("**Moderate match quality.** Consider interviewing top 2-3 candidates while continuing to source.")
     else:
-        lines.append(f"**Weak candidate pool.** Recommend revising JD requirements or expanding search channels.")
+        lines.append("**Weak candidate pool.** Recommend revising JD requirements or expanding search channels.")
 
-    lines.extend([
-        f"",
-        f"---",
-        f"*Generated by TalentLens v3.0*",
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            "*Generated by TalentLens v3.0*",
+        ]
+    )
 
     return "\n".join(lines)
 
@@ -716,12 +756,10 @@ def _executive_summary_md(scores: list[CandidateScore], jd: JDCriteria) -> str:
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _safe_filename(name: str) -> str:
     """Sanitize a name for use in filenames."""
     return re.sub(r"[^\w\-]", "_", name)[:50].strip("_")
-
-
-import re
 
 
 def _html_escape(text: str) -> str:
@@ -737,9 +775,13 @@ def _html_escape(text: str) -> str:
 
 def _grade_color(grade: str) -> str:
     return {
-        "A+": "#22c55e", "A": "#22c55e",
-        "B+": "#38bdf8", "B": "#38bdf8",
-        "C": "#eab308", "D": "#f97316", "F": "#ef4444",
+        "A+": "#22c55e",
+        "A": "#22c55e",
+        "B+": "#38bdf8",
+        "B": "#38bdf8",
+        "C": "#eab308",
+        "D": "#f97316",
+        "F": "#ef4444",
     }.get(grade, "#94a3b8")
 
 

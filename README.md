@@ -237,6 +237,9 @@ python main.py screen resume1.pdf resume2.pdf resume3.docx
 # Full pipeline in one command
 python main.py run --jd jd.pdf --resume r1.pdf --resume r2.pdf --detail
 
+# Show the redacted text an LLM provider would receive
+python main.py redact resume1.pdf
+
 # Top 5 only, skip background checks
 python main.py screen *.pdf --top 5 --no-verify
 ```
@@ -282,6 +285,7 @@ TalentLens cross-references candidate claims against real-world data:
 | `OPENAI_API_KEY` | No | GPT-4o for LLM parsing (heuristic mode works without) |
 | `ANTHROPIC_API_KEY` | No | Claude as alternative LLM provider |
 | `LLM_PROVIDER` | No | `openai` (default) or `anthropic` |
+| `LLM_REDACT_PII` | No | `true` (default) replaces names, contact details, links and personal details in resumes with placeholders before an LLM call |
 | `OPENCORPORATES_API_KEY` | No | Higher rate limits for company verification |
 | `WEIGHT_*` | No | Override scoring weights (e.g. `WEIGHT_REQUIRED_SKILLS=40`) |
 

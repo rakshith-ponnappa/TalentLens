@@ -1,10 +1,12 @@
 """Test identity verification with and without LinkedIn."""
+
 import os
+
 os.environ["OPENAI_API_KEY"] = ""
 os.environ["ANTHROPIC_API_KEY"] = ""
 
-from models import CandidateProfile, ExperienceEntry, EducationEntry
-from verifier_identity import verify_identity, verify_email, verify_timeline
+from models import CandidateProfile, EducationEntry, ExperienceEntry
+from verifier_identity import verify_email, verify_identity, verify_timeline
 
 # --- Candidate WITHOUT LinkedIn ---
 candidate_no_li = CandidateProfile(
@@ -107,10 +109,10 @@ exp_with_gap = [
     ExperienceEntry("Co A", "Engineer", "Jan 2016", "Dec 2017", 24, "", ""),
     ExperienceEntry("Co B", "Sr Engineer", "Jan 2020", "Present", 63, "", ""),
 ]
-tl = verify_timeline(exp_with_gap, 8.0)
-if tl:
-    print(f"Has gaps: {tl.has_gaps}")
-    for g in tl.gap_details:
+gap_tl = verify_timeline(exp_with_gap, 8.0)
+if gap_tl:
+    print(f"Has gaps: {gap_tl.has_gaps}")
+    for g in gap_tl.gap_details:
         print(f"  {g}")
-    print(f"Plausible: {tl.timeline_plausible}")
-    print(f"  Claimed: {tl.total_claimed_years} | Calc: {tl.calculated_years}")
+    print(f"Plausible: {gap_tl.timeline_plausible}")
+    print(f"  Claimed: {gap_tl.total_claimed_years} | Calc: {gap_tl.calculated_years}")

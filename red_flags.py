@@ -1,5 +1,5 @@
 """
-red_flags.py  –  Candidate Red Flag Detection Engine.
+red_flags.py  -  Candidate Red Flag Detection Engine.
 
 Analyses candidate profiles for warning signals that warrant deeper scrutiny:
   - Employment gaps (>6 months unexplained)
@@ -13,35 +13,35 @@ Analyses candidate profiles for warning signals that warrant deeper scrutiny:
 
 Each flag has a severity (critical / warning / info) and confidence score.
 """
+
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional
 
 from models import CandidateProfile, JDCriteria
-
 
 # ---------------------------------------------------------------------------
 # Data classes
 # ---------------------------------------------------------------------------
 
+
 class Severity:
-    CRITICAL = "critical"    # Likely disqualifying
-    WARNING  = "warning"     # Needs investigation
-    INFO     = "info"        # Notable but not blocking
+    CRITICAL = "critical"  # Likely disqualifying
+    WARNING = "warning"  # Needs investigation
+    INFO = "info"  # Notable but not blocking
 
 
 @dataclass
 class RedFlag:
-    category: str            # "employment_gap", "job_hopping", etc.
-    severity: str            # Severity.CRITICAL / WARNING / INFO
-    title: str               # Short human-readable label
-    detail: str              # Full explanation
-    evidence: str            # What data triggered this
-    confidence: float        # 0.0–1.0 how sure we are
-    suggestion: str          # What the interviewer should ask/check
+    category: str  # "employment_gap", "job_hopping", etc.
+    severity: str  # Severity.CRITICAL / WARNING / INFO
+    title: str  # Short human-readable label
+    detail: str  # Full explanation
+    evidence: str  # What data triggered this
+    confidence: float  # 0.0-1.0 how sure we are
+    suggestion: str  # What the interviewer should ask/check
 
 
 @dataclass
@@ -51,8 +51,8 @@ class RedFlagReport:
     critical_count: int
     warning_count: int
     info_count: int
-    risk_level: str          # "high" / "medium" / "low" / "clean"
-    risk_score: float        # 0.0 (clean) – 1.0 (very risky)
+    risk_level: str  # "high" / "medium" / "low" / "clean"
+    risk_score: float  # 0.0 (clean) - 1.0 (very risky)
     flags: list[RedFlag]
     summary: str
 
@@ -62,35 +62,70 @@ class RedFlagReport:
 # ---------------------------------------------------------------------------
 
 _DISPOSABLE_DOMAINS = {
-    "mailinator.com", "guerrillamail.com", "tempmail.com", "throwaway.email",
-    "yopmail.com", "sharklasers.com", "guerrillamailblock.com", "grr.la",
-    "dispostable.com", "maildrop.cc", "10minutemail.com", "trashmail.com",
-    "temp-mail.org", "fakeinbox.com", "getnada.com", "emailondeck.com",
-    "burnermail.io", "mohmal.com", "discard.email",
+    "mailinator.com",
+    "guerrillamail.com",
+    "tempmail.com",
+    "throwaway.email",
+    "yopmail.com",
+    "sharklasers.com",
+    "guerrillamailblock.com",
+    "grr.la",
+    "dispostable.com",
+    "maildrop.cc",
+    "10minutemail.com",
+    "trashmail.com",
+    "temp-mail.org",
+    "fakeinbox.com",
+    "getnada.com",
+    "emailondeck.com",
+    "burnermail.io",
+    "mohmal.com",
+    "discard.email",
 }
 
 _DIPLOMA_MILL_KEYWORDS = {
-    "life experience", "accreditation mill", "unaccredited",
-    "buy degree", "instant degree", "no study required",
+    "life experience",
+    "accreditation mill",
+    "unaccredited",
+    "buy degree",
+    "instant degree",
+    "no study required",
 }
 
 _INFLATED_TITLE_PATTERNS = {
     # Title → minimum years typically expected
-    "cto": 15, "vp": 12, "vice president": 12, "director": 10,
-    "principal": 10, "staff": 8, "senior": 4, "lead": 5,
-    "head of": 10, "chief": 15, "architect": 6,
+    "cto": 15,
+    "vp": 12,
+    "vice president": 12,
+    "director": 10,
+    "principal": 10,
+    "staff": 8,
+    "senior": 4,
+    "lead": 5,
+    "head of": 10,
+    "chief": 15,
+    "architect": 6,
 }
 
 _STOPWORD_COMPANIES = {
-    "freelance", "self-employed", "self employed", "consultant",
-    "independent", "personal", "various", "multiple",
-    "confidential", "nda", "undisclosed",
+    "freelance",
+    "self-employed",
+    "self employed",
+    "consultant",
+    "independent",
+    "personal",
+    "various",
+    "multiple",
+    "confidential",
+    "nda",
+    "undisclosed",
 }
 
 
 # ---------------------------------------------------------------------------
 # Detection functions
 # ---------------------------------------------------------------------------
+
 
 def detect_red_flags(
     candidate: CandidateProfile,
@@ -120,10 +155,7 @@ def detect_red_flags(
     # Risk score: critical=0.3 each, warning=0.1, info=0.02 (capped at 1.0)
     risk_score = min(1.0, critical * 0.3 + warning * 0.1 + info * 0.02)
     risk_level = (
-        "high" if risk_score >= 0.6 else
-        "medium" if risk_score >= 0.3 else
-        "low" if risk_score > 0 else
-        "clean"
+        "high" if risk_score >= 0.6 else "medium" if risk_score >= 0.3 else "low" if risk_score > 0 else "clean"
     )
 
     summary = _build_summary(flags, risk_level, candidate.name)
@@ -145,6 +177,7 @@ def detect_red_flags(
 # Individual detectors
 # ---------------------------------------------------------------------------
 
+
 def _check_employment_gaps(candidate: CandidateProfile) -> list[RedFlag]:
     """Detect gaps > 6 months between consecutive roles."""
     flags = []
@@ -160,39 +193,40 @@ def _check_employment_gaps(candidate: CandidateProfile) -> list[RedFlag]:
         gap_months = (start_next.year - end_current.year) * 12 + (start_next.month - end_current.month)
 
         if gap_months > 12:
-            flags.append(RedFlag(
-                category="employment_gap",
-                severity=Severity.WARNING,
-                title=f"Employment gap: {gap_months} months",
-                detail=(
-                    f"Gap of ~{gap_months} months between "
-                    f"{exps[i].company} ({exps[i].end_date}) and "
-                    f"{exps[i + 1].company} ({exps[i + 1].start_date})"
-                ),
-                evidence=f"{exps[i].end_date} → {exps[i + 1].start_date}",
-                confidence=0.85,
-                suggestion="Ask about activities during this period (education, personal reasons, job search?)",
-            ))
+            flags.append(
+                RedFlag(
+                    category="employment_gap",
+                    severity=Severity.WARNING,
+                    title=f"Employment gap: {gap_months} months",
+                    detail=(
+                        f"Gap of ~{gap_months} months between "
+                        f"{exps[i].company} ({exps[i].end_date}) and "
+                        f"{exps[i + 1].company} ({exps[i + 1].start_date})"
+                    ),
+                    evidence=f"{exps[i].end_date} → {exps[i + 1].start_date}",
+                    confidence=0.85,
+                    suggestion="Ask about activities during this period (education, personal reasons, job search?)",
+                )
+            )
         elif gap_months > 6:
-            flags.append(RedFlag(
-                category="employment_gap",
-                severity=Severity.INFO,
-                title=f"Employment gap: {gap_months} months",
-                detail=(
-                    f"Gap of ~{gap_months} months between "
-                    f"{exps[i].company} and {exps[i + 1].company}"
-                ),
-                evidence=f"{exps[i].end_date} → {exps[i + 1].start_date}",
-                confidence=0.7,
-                suggestion="Worth a brief question about the gap.",
-            ))
+            flags.append(
+                RedFlag(
+                    category="employment_gap",
+                    severity=Severity.INFO,
+                    title=f"Employment gap: {gap_months} months",
+                    detail=(f"Gap of ~{gap_months} months between {exps[i].company} and {exps[i + 1].company}"),
+                    evidence=f"{exps[i].end_date} → {exps[i + 1].start_date}",
+                    confidence=0.7,
+                    suggestion="Worth a brief question about the gap.",
+                )
+            )
 
     return flags
 
 
 def _check_job_hopping(candidate: CandidateProfile) -> list[RedFlag]:
     """Detect patterns of very short tenures."""
-    flags = []
+    flags: list[RedFlag] = []
     exps = [e for e in candidate.experience if e.duration_months > 0]
 
     if len(exps) < 3:
@@ -203,43 +237,49 @@ def _check_job_hopping(candidate: CandidateProfile) -> list[RedFlag]:
     short_stints = [e for e in exps if e.duration_months < 12]
 
     if avg_months < 12 and len(short_stints) >= 3:
-        flags.append(RedFlag(
-            category="job_hopping",
-            severity=Severity.WARNING,
-            title=f"Frequent job changes (avg {avg_months:.0f} mo)",
-            detail=(
-                f"Average tenure of {avg_months:.0f} months across {len(exps)} roles. "
-                f"{len(short_stints)} roles lasted under 12 months."
-            ),
-            evidence=", ".join(f"{e.company} ({e.duration_months}mo)" for e in short_stints[:5]),
-            confidence=0.8,
-            suggestion="Explore reasons for frequent moves — was it contracts, layoffs, or dissatisfaction?",
-        ))
+        flags.append(
+            RedFlag(
+                category="job_hopping",
+                severity=Severity.WARNING,
+                title=f"Frequent job changes (avg {avg_months:.0f} mo)",
+                detail=(
+                    f"Average tenure of {avg_months:.0f} months across {len(exps)} roles. "
+                    f"{len(short_stints)} roles lasted under 12 months."
+                ),
+                evidence=", ".join(f"{e.company} ({e.duration_months}mo)" for e in short_stints[:5]),
+                confidence=0.8,
+                suggestion="Explore reasons for frequent moves — was it contracts, layoffs, or dissatisfaction?",
+            )
+        )
     elif avg_months < 18 and len(short_stints) >= 2:
-        flags.append(RedFlag(
-            category="job_hopping",
-            severity=Severity.INFO,
-            title=f"Below-average tenure (avg {avg_months:.0f} mo)",
-            detail=f"Average tenure of {avg_months:.0f} months; {len(short_stints)} role(s) under a year.",
-            evidence=", ".join(f"{e.company} ({e.duration_months}mo)" for e in short_stints[:3]),
-            confidence=0.6,
-            suggestion="Ask about career goals and what they look for in long-term roles.",
-        ))
+        flags.append(
+            RedFlag(
+                category="job_hopping",
+                severity=Severity.INFO,
+                title=f"Below-average tenure (avg {avg_months:.0f} mo)",
+                detail=f"Average tenure of {avg_months:.0f} months; {len(short_stints)} role(s) under a year.",
+                evidence=", ".join(f"{e.company} ({e.duration_months}mo)" for e in short_stints[:3]),
+                confidence=0.6,
+                suggestion="Ask about career goals and what they look for in long-term roles.",
+            )
+        )
 
     # Descending tenure trend (getting shorter each time)
     if len(exps) >= 4:
         tenures = [e.duration_months for e in exps]
         decreasing = all(tenures[i] >= tenures[i + 1] for i in range(min(4, len(tenures)) - 1))
         if decreasing and tenures[-1] < 12:
-            flags.append(RedFlag(
-                category="job_hopping",
-                severity=Severity.WARNING,
-                title="Declining tenure trend",
-                detail="Each successive role is shorter than the previous — pattern of decreasing engagement.",
-                evidence=" → ".join(f"{t}mo" for t in tenures[:5]),
-                confidence=0.65,
-                suggestion="Probe what's driving the pattern — burnout, wrong fits, or something else?",
-            ))
+            flags.append(
+                RedFlag(
+                    category="job_hopping",
+                    severity=Severity.WARNING,
+                    title="Declining tenure trend",
+                    detail="Each successive role is shorter than the previous — pattern of decreasing engagement.",
+                    evidence=" → ".join(f"{t}mo" for t in tenures[:5]),
+                    confidence=0.65,
+                    suggestion="Probe what's driving the pattern — burnout, wrong fits, or something else?",
+                )
+            )
 
     return flags
 
@@ -253,19 +293,21 @@ def _check_title_inflation(candidate: CandidateProfile) -> list[RedFlag]:
         title_lower = exp.title.lower()
         for pattern, min_years in _INFLATED_TITLE_PATTERNS.items():
             if pattern in title_lower and total_years < min_years * 0.6:
-                flags.append(RedFlag(
-                    category="title_inflation",
-                    severity=Severity.WARNING,
-                    title=f"Title vs experience mismatch",
-                    detail=(
-                        f'"{exp.title}" at {exp.company} with only '
-                        f"{total_years:.1f} years total experience. "
-                        f"Typically this title requires {min_years}+ years."
-                    ),
-                    evidence=f"{exp.title} @ {exp.company}, {total_years:.1f} yrs total",
-                    confidence=0.7,
-                    suggestion="Validate actual scope and team size for this role.",
-                ))
+                flags.append(
+                    RedFlag(
+                        category="title_inflation",
+                        severity=Severity.WARNING,
+                        title="Title vs experience mismatch",
+                        detail=(
+                            f'"{exp.title}" at {exp.company} with only '
+                            f"{total_years:.1f} years total experience. "
+                            f"Typically this title requires {min_years}+ years."
+                        ),
+                        evidence=f"{exp.title} @ {exp.company}, {total_years:.1f} yrs total",
+                        confidence=0.7,
+                        suggestion="Validate actual scope and team size for this role.",
+                    )
+                )
                 break  # One flag per experience entry
 
     return flags
@@ -276,7 +318,7 @@ def _check_skill_inconsistencies(
     jd: JDCriteria | None,
 ) -> list[RedFlag]:
     """Detect skills claimed but never evidenced in experience descriptions."""
-    flags = []
+    flags: list[RedFlag] = []
     if not candidate.skills:
         return flags
 
@@ -293,24 +335,25 @@ def _check_skill_inconsistencies(
     unevidenced = []
     for skill in candidate.skills:
         skill_lower = skill.lower()
-        if skill_lower in high_value_skills:
-            # Check if this JD-required skill appears in work descriptions
-            if skill_lower not in exp_text and len(skill_lower) > 2:
-                unevidenced.append(skill)
+        # Check if this JD-required skill appears in work descriptions
+        if skill_lower in high_value_skills and skill_lower not in exp_text and len(skill_lower) > 2:
+            unevidenced.append(skill)
 
     if len(unevidenced) >= 3:
-        flags.append(RedFlag(
-            category="skill_inconsistency",
-            severity=Severity.INFO,
-            title=f"{len(unevidenced)} key skills not evidenced in experience",
-            detail=(
-                "These JD-required skills are listed but don't appear in "
-                "any work experience description: " + ", ".join(unevidenced[:8])
-            ),
-            evidence=", ".join(unevidenced[:8]),
-            confidence=0.5,
-            suggestion="Ask for specific examples of using these skills in real projects.",
-        ))
+        flags.append(
+            RedFlag(
+                category="skill_inconsistency",
+                severity=Severity.INFO,
+                title=f"{len(unevidenced)} key skills not evidenced in experience",
+                detail=(
+                    "These JD-required skills are listed but don't appear in "
+                    "any work experience description: " + ", ".join(unevidenced[:8])
+                ),
+                evidence=", ".join(unevidenced[:8]),
+                confidence=0.5,
+                suggestion="Ask for specific examples of using these skills in real projects.",
+            )
+        )
 
     return flags
 
@@ -322,27 +365,31 @@ def _check_education_flags(candidate: CandidateProfile) -> list[RedFlag]:
     for edu in candidate.education:
         # Graduation year in the future
         if edu.graduation_year and edu.graduation_year > datetime.now().year:
-            flags.append(RedFlag(
-                category="education",
-                severity=Severity.INFO,
-                title="Future graduation date",
-                detail=f"{edu.institution}: graduation year {edu.graduation_year} is in the future",
-                evidence=f"{edu.degree} from {edu.institution}, {edu.graduation_year}",
-                confidence=0.9,
-                suggestion="Confirm if they're still a student and expected graduation.",
-            ))
+            flags.append(
+                RedFlag(
+                    category="education",
+                    severity=Severity.INFO,
+                    title="Future graduation date",
+                    detail=f"{edu.institution}: graduation year {edu.graduation_year} is in the future",
+                    evidence=f"{edu.degree} from {edu.institution}, {edu.graduation_year}",
+                    confidence=0.9,
+                    suggestion="Confirm if they're still a student and expected graduation.",
+                )
+            )
 
         # Very old graduation with no recent education
         if edu.graduation_year and edu.graduation_year < 1980:
-            flags.append(RedFlag(
-                category="education",
-                severity=Severity.INFO,
-                title="Very old graduation date",
-                detail=f"Graduation year {edu.graduation_year} from {edu.institution}",
-                evidence=str(edu.graduation_year),
-                confidence=0.6,
-                suggestion="May be a parsing error — verify.",
-            ))
+            flags.append(
+                RedFlag(
+                    category="education",
+                    severity=Severity.INFO,
+                    title="Very old graduation date",
+                    detail=f"Graduation year {edu.graduation_year} from {edu.institution}",
+                    evidence=str(edu.graduation_year),
+                    confidence=0.6,
+                    suggestion="May be a parsing error — verify.",
+                )
+            )
 
     return flags
 
@@ -360,42 +407,46 @@ def _check_timeline_anomalies(candidate: CandidateProfile) -> list[RedFlag]:
             start_j = _parse_date(exps[j].start_date)
             end_j = _parse_date(exps[j].end_date)
 
-            if not all([start_i, end_i, start_j, end_j]):
+            if start_i is None or end_i is None or start_j is None or end_j is None:
                 continue
 
             # Check overlap
             if start_i <= end_j and start_j <= end_i:
                 overlap_months = _overlap_months(start_i, end_i, start_j, end_j)
                 if overlap_months > 3:
-                    flags.append(RedFlag(
-                        category="timeline_overlap",
-                        severity=Severity.INFO if overlap_months < 6 else Severity.WARNING,
-                        title=f"Overlapping roles ({overlap_months} mo)",
-                        detail=(
-                            f"{exps[i].title} at {exps[i].company} overlaps with "
-                            f"{exps[j].title} at {exps[j].company} by ~{overlap_months} months"
-                        ),
-                        evidence=f"{exps[i].start_date}-{exps[i].end_date} vs {exps[j].start_date}-{exps[j].end_date}",
-                        confidence=0.7,
-                        suggestion="Could be legitimate (moonlighting/transition). Ask about it.",
-                    ))
+                    flags.append(
+                        RedFlag(
+                            category="timeline_overlap",
+                            severity=Severity.INFO if overlap_months < 6 else Severity.WARNING,
+                            title=f"Overlapping roles ({overlap_months} mo)",
+                            detail=(
+                                f"{exps[i].title} at {exps[i].company} overlaps with "
+                                f"{exps[j].title} at {exps[j].company} by ~{overlap_months} months"
+                            ),
+                            evidence=f"{exps[i].start_date}-{exps[i].end_date} vs {exps[j].start_date}-{exps[j].end_date}",
+                            confidence=0.7,
+                            suggestion="Could be legitimate (moonlighting/transition). Ask about it.",
+                        )
+                    )
 
     # Total claimed vs calculated years mismatch
     if candidate.total_experience_years > 0:
         calculated = sum(e.duration_months for e in exps if e.duration_months > 0) / 12.0
         if calculated > 0 and abs(candidate.total_experience_years - calculated) > 3:
-            flags.append(RedFlag(
-                category="timeline_mismatch",
-                severity=Severity.WARNING,
-                title="Experience years mismatch",
-                detail=(
-                    f"Claims {candidate.total_experience_years:.1f} years total, "
-                    f"but listed roles sum to ~{calculated:.1f} years"
-                ),
-                evidence=f"Claimed: {candidate.total_experience_years}, Calculated: {calculated:.1f}",
-                confidence=0.75,
-                suggestion="Ask about unlisted roles or the discrepancy.",
-            ))
+            flags.append(
+                RedFlag(
+                    category="timeline_mismatch",
+                    severity=Severity.WARNING,
+                    title="Experience years mismatch",
+                    detail=(
+                        f"Claims {candidate.total_experience_years:.1f} years total, "
+                        f"but listed roles sum to ~{calculated:.1f} years"
+                    ),
+                    evidence=f"Claimed: {candidate.total_experience_years}, Calculated: {calculated:.1f}",
+                    confidence=0.75,
+                    suggestion="Ask about unlisted roles or the discrepancy.",
+                )
+            )
 
     return flags
 
@@ -406,29 +457,33 @@ def _check_email_flags(candidate: CandidateProfile) -> list[RedFlag]:
     email = candidate.email.lower().strip()
 
     if not email:
-        flags.append(RedFlag(
-            category="contact",
-            severity=Severity.INFO,
-            title="No email provided",
-            detail="Resume does not contain an email address",
-            evidence="",
-            confidence=0.9,
-            suggestion="Request contact information.",
-        ))
+        flags.append(
+            RedFlag(
+                category="contact",
+                severity=Severity.INFO,
+                title="No email provided",
+                detail="Resume does not contain an email address",
+                evidence="",
+                confidence=0.9,
+                suggestion="Request contact information.",
+            )
+        )
         return flags
 
     domain = email.split("@")[-1] if "@" in email else ""
 
     if domain in _DISPOSABLE_DOMAINS:
-        flags.append(RedFlag(
-            category="contact",
-            severity=Severity.CRITICAL,
-            title="Disposable email address",
-            detail=f"Email uses disposable provider: {domain}",
-            evidence=email,
-            confidence=0.95,
-            suggestion="Request a permanent email. This is a strong indicator of a non-serious applicant.",
-        ))
+        flags.append(
+            RedFlag(
+                category="contact",
+                severity=Severity.CRITICAL,
+                title="Disposable email address",
+                detail=f"Email uses disposable provider: {domain}",
+                evidence=email,
+                confidence=0.95,
+                suggestion="Request a permanent email. This is a strong indicator of a non-serious applicant.",
+            )
+        )
 
     return flags
 
@@ -444,22 +499,24 @@ def _check_vague_descriptions(candidate: CandidateProfile) -> list[RedFlag]:
             vague_entries.append(f"{exp.title} at {exp.company}")
 
     if len(vague_entries) >= 2:
-        flags.append(RedFlag(
-            category="vague_description",
-            severity=Severity.INFO,
-            title=f"{len(vague_entries)} roles lack detail",
-            detail="Multiple roles have minimal or no description of responsibilities/achievements",
-            evidence="; ".join(vague_entries[:4]),
-            confidence=0.6,
-            suggestion="Ask for specific accomplishments and metrics in these roles.",
-        ))
+        flags.append(
+            RedFlag(
+                category="vague_description",
+                severity=Severity.INFO,
+                title=f"{len(vague_entries)} roles lack detail",
+                detail="Multiple roles have minimal or no description of responsibilities/achievements",
+                evidence="; ".join(vague_entries[:4]),
+                confidence=0.6,
+                suggestion="Ask for specific accomplishments and metrics in these roles.",
+            )
+        )
 
     return flags
 
 
 def _check_geographic_inconsistencies(candidate: CandidateProfile) -> list[RedFlag]:
     """Detect location claims that don't match experience."""
-    flags = []
+    flags: list[RedFlag] = []
     # Basic check: if candidate lists a location but companies are all in very different regions
     # This is a lightweight heuristic — not a full geo analysis
     if not candidate.location or not candidate.experience:
@@ -471,24 +528,23 @@ def _check_geographic_inconsistencies(candidate: CandidateProfile) -> list[RedFl
 
     # If candidate claims location X but no experience mentions that region
     candidate_loc = candidate.location.lower()
-    matches_any = any(
-        candidate_loc in loc or loc in candidate_loc
-        for loc in locations
-    )
+    matches_any = any(candidate_loc in loc or loc in candidate_loc for loc in locations)
 
     if not matches_any and len(locations) >= 3:
-        flags.append(RedFlag(
-            category="geographic",
-            severity=Severity.INFO,
-            title="Location doesn't match experience locations",
-            detail=(
-                f"Claims current location: {candidate.location}, "
-                f"but experience locations: {', '.join(set(locations[:5]))}"
-            ),
-            evidence=f"{candidate.location} vs {', '.join(set(locations[:5]))}",
-            confidence=0.4,
-            suggestion="May have recently relocated. Worth confirming.",
-        ))
+        flags.append(
+            RedFlag(
+                category="geographic",
+                severity=Severity.INFO,
+                title="Location doesn't match experience locations",
+                detail=(
+                    f"Claims current location: {candidate.location}, "
+                    f"but experience locations: {', '.join(set(locations[:5]))}"
+                ),
+                evidence=f"{candidate.location} vs {', '.join(set(locations[:5]))}",
+                confidence=0.4,
+                suggestion="May have recently relocated. Worth confirming.",
+            )
+        )
 
     return flags
 
@@ -496,6 +552,7 @@ def _check_geographic_inconsistencies(candidate: CandidateProfile) -> list[RedFl
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _parse_date(date_str: str) -> datetime | None:
     """Best-effort date parsing from various resume formats."""
@@ -541,10 +598,8 @@ def _build_summary(flags: list[RedFlag], risk_level: str, name: str) -> str:
 
     parts = [f"{name}: {risk_level.upper()} risk"]
     if critical:
-        parts.append(f"{len(critical)} critical issue(s): " +
-                     ", ".join(f.title for f in critical))
+        parts.append(f"{len(critical)} critical issue(s): " + ", ".join(f.title for f in critical))
     if warnings:
-        parts.append(f"{len(warnings)} warning(s): " +
-                     ", ".join(f.title for f in warnings))
+        parts.append(f"{len(warnings)} warning(s): " + ", ".join(f.title for f in warnings))
 
     return ". ".join(parts) + "."

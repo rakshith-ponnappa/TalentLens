@@ -1,6 +1,7 @@
 """
 Page 9: Export Center — Multi-format report generation.
 """
+
 from __future__ import annotations
 
 import sys
@@ -24,14 +25,15 @@ if "scored_candidates" not in st.session_state:
 
 scores = st.session_state["scored_candidates"]
 jd = st.session_state.get("jd_criteria")
+if jd is None:
+    st.warning("No job description loaded. Analyze a JD first.")
+    st.stop()
 
 # ---------------------------------------------------------------------------
 # Export options
 # ---------------------------------------------------------------------------
 
-tab_single, tab_compare, tab_exec = st.tabs(
-    ["Single Candidate", "Comparative Report", "Executive Summary"]
-)
+tab_single, tab_compare, tab_exec = st.tabs(["Single Candidate", "Comparative Report", "Executive Summary"])
 
 SINGLE_FORMATS = ["md", "html", "json", "docx", "pdf"]
 COMPARE_FORMATS = ["md", "csv", "html", "json"]
@@ -79,8 +81,7 @@ with tab_single:
                         st.components.v1.html(data, height=600, scrolling=True)
                     st.download_button(f"⬇️ Download {fmt.upper()}", data=data, file_name=p.name, mime=mime)
                 else:
-                    data = p.read_bytes()
-                    st.download_button(f"⬇️ Download {fmt.upper()}", data=data, file_name=p.name, mime=mime)
+                    st.download_button(f"⬇️ Download {fmt.upper()}", data=p.read_bytes(), file_name=p.name, mime=mime)
 
             except Exception as e:
                 st.error(f"Export failed: {e}")
@@ -96,7 +97,7 @@ with tab_compare:
     selected_names = st.multiselect(
         "Select candidates (2+)",
         names,
-        default=names[:min(3, len(names))],
+        default=names[: min(3, len(names))],
         key="export_compare_names",
     )
 

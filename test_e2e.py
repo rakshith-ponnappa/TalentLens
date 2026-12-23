@@ -1,36 +1,39 @@
 #!/usr/bin/env python3
 """E2E test for the full pipeline with agents, history, and interview gen."""
+
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).parent))
 
+from agents import evaluate_candidate
 from config import load_config
+from history import get_all_sessions, get_stats_summary, save_session
+from interview_gen import generate_questionnaire
 from jd_analyzer import analyze_jd
 from resume_parser import parse_resume
-from scorer import score_candidate, rank_candidates, compute_skill_gap
-from agents import evaluate_candidate
-from history import save_session, get_all_sessions, get_stats_summary
-from interview_gen import generate_questionnaire
+from scorer import compute_skill_gap, rank_candidates, score_candidate
+
+if len(sys.argv) < 3:
+    sys.exit("usage: python test_e2e.py <jd file> <resume file> [<resume file> ...]")
 
 cfg = load_config()
 
 print("1. Parsing JD...")
-jd = analyze_jd("data/jds/2026-Public Cloud Senior Consultant AWS USA-reviewed (1).docx", cfg)
+jd = analyze_jd(sys.argv[1], cfg)
 print(f"   JD: {jd.title} | {len(jd.required_skills)} req skills | {jd.role_level}")
 
 print("2. Parsing resumes...")
-resumes = [
-    "data/Naukri_KalyanC[9y_0m].docx",
-    "data/Naukri_GauravKumar[9y_0m] (1).docx",
-]
 candidates = []
-for r in resumes:
+for r in sys.argv[2:]:
     try:
         c = parse_resume(r, cfg)
         candidates.append(c)
         print(f"   Parsed: {c.name}")
     except Exception as e:
         print(f"   Failed: {r}: {e}")
+if not candidates:
+    sys.exit("No resume could be parsed.")
 
 print("3. Scoring...")
 scores = []
@@ -62,8 +65,7 @@ for s in ranked:
 
 print("6. Interview Questionnaire...")
 for s in ranked:
-    consensus = agent_results.get(s.candidate.name)
-    q = generate_questionnaire(s.candidate, jd, s, consensus)
+    q = generate_questionnaire(s.candidate, jd, s, agent_results.get(s.candidate.name))
     print(f"   {s.candidate.name}: {q.total_questions} questions across {len(q.sections)} sections")
     for sec, qs in q.sections.items():
         print(f"     {sec}: {len(qs)} questions")

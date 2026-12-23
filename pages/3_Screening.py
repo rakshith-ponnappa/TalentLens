@@ -1,6 +1,7 @@
 """
 Page 3: Screening — Upload resumes, run scoring + verification + red flags.
 """
+
 from __future__ import annotations
 
 import sys
@@ -11,11 +12,12 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from config import load_config
-from resume_parser import parse_resume
-from scorer import score_candidate, rank_candidates
-from verifier import run_verification
+from jd_analyzer import upload_path
+from pipeline import Stage, add_candidate
 from red_flags import detect_red_flags
-from pipeline import add_candidate, Stage
+from resume_parser import parse_resume
+from scorer import rank_candidates, score_candidate
+from verifier import run_verification
 
 st.header("🔬 Resume Screening")
 
@@ -39,17 +41,19 @@ uploaded_files = st.file_uploader(
 
 col_opts1, col_opts2 = st.columns(2)
 with col_opts1:
-    run_verification_flag = st.checkbox("Run background verification", value=False,
-                                         help="Verify companies, certs, LinkedIn, identity (slower)")
+    run_verification_flag = st.checkbox(
+        "Run background verification", value=False, help="Verify companies, certs, LinkedIn, identity (slower)"
+    )
 with col_opts2:
-    run_red_flags_flag = st.checkbox("Run red flag detection", value=True,
-                                      help="Detect employment gaps, job hopping, title inflation")
+    run_red_flags_flag = st.checkbox(
+        "Run red flag detection", value=True, help="Detect employment gaps, job hopping, title inflation"
+    )
 
 # ---------------------------------------------------------------------------
 # Run screening
 # ---------------------------------------------------------------------------
 
-if st.button("🚀 Screen All Resumes", type="primary", use_container_width=True, disabled=not uploaded_files):
+if st.button("🚀 Screen All Resumes", type="primary", width="stretch", disabled=not uploaded_files):
     cfg = load_config()
     tmp_dir = Path(__file__).resolve().parent.parent / "data" / ".tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
@@ -64,9 +68,9 @@ if st.button("🚀 Screen All Resumes", type="primary", use_container_width=True
     red_flag_reports = {}
     verifications = {}
 
-    for i, f in enumerate(uploaded_files):
+    for f in uploaded_files:
         # Save temp file
-        tmp_path = tmp_dir / f.name
+        tmp_path = upload_path(tmp_dir, f.name)
         tmp_path.write_bytes(f.read())
 
         # Parse
@@ -114,11 +118,13 @@ if st.button("🚀 Screen All Resumes", type="primary", use_container_width=True
         pid = st.session_state.get("pipeline_ids", {}).get(candidate.name)
         if pid:
             try:
-                from pipeline import update_score, transition as pipe_transition
+                from pipeline import transition as pipe_transition
+                from pipeline import update_score
+
                 update_score(pid, score.overall_score, score.grade)
                 pipe_transition(pid, Stage.SCORED)
-            except Exception:
-                pass
+            except Exception as e:
+                st.warning(f"Pipeline status not updated for {candidate.name}: {e}")
 
     # Rank
     ranked = rank_candidates(scores)
@@ -138,14 +144,19 @@ if st.button("🚀 Screen All Resumes", type="primary", use_container_width=True
 
     for s in ranked[:5]:
         grade_colors = {
-            "A+": "🟢", "A": "🟢", "B+": "🔵", "B": "🔵",
-            "C": "🟡", "D": "🟠", "F": "🔴",
+            "A+": "🟢",
+            "A": "🟢",
+            "B+": "🔵",
+            "B": "🔵",
+            "C": "🟡",
+            "D": "🟠",
+            "F": "🔴",
         }
         icon = grade_colors.get(s.grade, "⚪")
-        rf = red_flag_reports.get(s.candidate.name)
+        flags = red_flag_reports.get(s.candidate.name)
         rf_label = ""
-        if rf and rf.total_flags > 0:
-            rf_label = f"  |  ⚠️ {rf.total_flags} flag(s)"
+        if flags and flags.total_flags > 0:
+            rf_label = f"  |  ⚠️ {flags.total_flags} flag(s)"
 
         with st.container():
             col1, col2, col3, col4, col5 = st.columns([1, 4, 2, 2, 2])

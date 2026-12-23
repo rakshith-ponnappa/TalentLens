@@ -41,6 +41,7 @@ resume-screener/
 ├── jd_analyzer.py       — Job description parser (DOCX → structured JD)
 ├── resume_parser.py     — Resume parser (PDF/DOCX → Candidate model)
 ├── heuristics.py        — Zero-LLM heuristic mode (regex, rules, NLP)
+├── redaction.py         — Redacts personal details before LLM calls
 ├── scorer.py            — Hybrid scoring engine (TF-IDF + SBERT + Jaccard)
 ├── agents.py            — 11 AI agent personas with weighted consensus
 ├── verifier.py          — Verification orchestrator

@@ -1,25 +1,27 @@
 """
-resume_parser.py  –  Parse a resume (PDF / DOCX / TXT) into CandidateProfile.
+resume_parser.py  -  Parse a resume (PDF / DOCX / TXT) into CandidateProfile.
 
 Two-stage:
   1. Raw text extraction
   2. LLM-based structured data extraction
 """
+
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
 
-from config import Config, load_config
-from llm_client import call_llm_json, NoLLMKeyError
-from models import CandidateProfile, ExperienceEntry, EducationEntry
 import heuristics
-
+from config import Config, load_config
+from jd_analyzer import resolve_source_path
+from llm_client import NoLLMKeyError, call_llm_json
+from models import CandidateProfile, EducationEntry, ExperienceEntry
+from redaction import RedactedResume, redact_resume
 
 # --------------------------------------------------------------------------
 # Public API
 # --------------------------------------------------------------------------
+
 
 def parse_resume(source: str | Path, cfg: Config | None = None) -> CandidateProfile:
     """
@@ -28,9 +30,9 @@ def parse_resume(source: str | Path, cfg: Config | None = None) -> CandidateProf
     Falls back to heuristic (pattern-based) parsing if no LLM key is set.
     """
     cfg = cfg or load_config()
-    p = Path(source) if isinstance(source, str) and Path(source).exists() else None
+    p = resolve_source_path(source)
     source_file = str(p) if p else "pasted_text"
-    text = _extract_text(source)
+    text = extract_text(source)
     try:
         return _parse_with_llm(text, source_file, cfg)
     except NoLLMKeyError:
@@ -53,9 +55,10 @@ def parse_resumes(paths: list[str | Path], cfg: Config | None = None) -> list[Ca
 # Text extraction (same helpers as jd_analyzer)
 # --------------------------------------------------------------------------
 
-def _extract_text(source: str | Path) -> str:
-    p = Path(source) if isinstance(source, str) else source
-    if p.exists():
+
+def extract_text(source: str | Path) -> str:
+    p = resolve_source_path(source)
+    if p is not None:
         suffix = p.suffix.lower()
         if suffix == ".pdf":
             return _read_pdf(p)
@@ -68,16 +71,18 @@ def _extract_text(source: str | Path) -> str:
 def _read_pdf(path: Path) -> str:
     try:
         import pdfplumber
+
         with pdfplumber.open(path) as pdf:
             return "\n".join(page.extract_text() or "" for page in pdf.pages)
-    except ImportError:
-        raise ImportError("Run: pip install pdfplumber")
+    except ImportError as exc:
+        raise ImportError("Run: pip install pdfplumber") from exc
 
 
 def _read_docx(path: Path) -> str:
     try:
         from docx import Document
-        doc = Document(path)
+
+        doc = Document(str(path))
         parts: list[str] = []
         # Extract text from tables first (name/contact often in header tables)
         for table in doc.tables:
@@ -90,15 +95,17 @@ def _read_docx(path: Path) -> str:
             if p.text.strip():
                 parts.append(p.text)
         return "\n".join(parts)
-    except ImportError:
-        raise ImportError("Run: pip install python-docx")
+    except ImportError as exc:
+        raise ImportError("Run: pip install python-docx") from exc
 
 
 # --------------------------------------------------------------------------
 # LLM extraction
 # --------------------------------------------------------------------------
 
-_SYSTEM = """You are an expert resume parser. Extract structured information from the 
+MAX_PROMPT_CHARS = 8000
+
+_SYSTEM = """You are an expert resume parser. Extract structured information from the
 resume text and return ONLY a JSON object with this exact schema:
 {
   "name": "Full Name",
@@ -138,22 +145,27 @@ Rules:
 - total_experience_years: sum of all professional experience (exclude overlaps)
 - graduation_year: null if not stated
 - Use empty string "" for missing text fields, empty list [] for missing arrays
+- Bracketed tokens such as [NAME] or [EMAIL] are redacted values: copy them unchanged, never guess them
 """
 
 
 def _parse_with_llm(text: str, source_file: str, cfg: Config) -> CandidateProfile:
-    prompt = f"Resume:\n\n{text[:8000]}"
+    redacted = redact_resume(text) if cfg.redact_pii else None
+    prompt = f"Resume:\n\n{(redacted.text if redacted else text)[:MAX_PROMPT_CHARS]}"
     data = call_llm_json(prompt, _SYSTEM, cfg)
+
+    def _restore(value: str) -> str:
+        return redacted.restore_name(value) if redacted else value
 
     experience = [
         ExperienceEntry(
-            company=e.get("company", ""),
+            company=_restore(e.get("company", "")),
             title=e.get("title", ""),
             start_date=e.get("start_date", ""),
             end_date=e.get("end_date", ""),
             duration_months=int(e.get("duration_months", 0)),
             location=e.get("location", ""),
-            description=e.get("description", ""),
+            description=_restore(e.get("description", "")),
         )
         for e in data.get("experience", [])
     ]
@@ -168,7 +180,7 @@ def _parse_with_llm(text: str, source_file: str, cfg: Config) -> CandidateProfil
         for ed in data.get("education", [])
     ]
 
-    return CandidateProfile(
+    candidate = CandidateProfile(
         name=data.get("name", "Unknown"),
         email=data.get("email", ""),
         phone=data.get("phone", ""),
@@ -183,15 +195,31 @@ def _parse_with_llm(text: str, source_file: str, cfg: Config) -> CandidateProfil
         raw_text=text,
         source_file=source_file,
     )
+    if redacted:
+        _fill_contact_details(candidate, redacted)
+    return candidate
+
+
+def _fill_contact_details(candidate: CandidateProfile, redacted: RedactedResume) -> None:
+    """Take contact details from the local copy; the LLM only saw placeholders."""
+    candidate.email = redacted.email
+    candidate.phone = redacted.phone
+    candidate.linkedin_url = redacted.linkedin_url
+    candidate.github_url = redacted.github_url
+    if redacted.name:
+        candidate.name = redacted.name
+    if not candidate.location or "[" in candidate.location:
+        candidate.location = heuristics.extract_location(candidate.raw_text)
 
 
 # --------------------------------------------------------------------------
 # Heuristic fallback (no LLM)
 # --------------------------------------------------------------------------
 
+
 def _parse_heuristic(text: str, source_file: str) -> CandidateProfile:
-    """Pattern-based resume extraction – no API key required."""
-    lines = [ln.strip() for ln in text.split('\n') if ln.strip()]
+    """Pattern-based resume extraction - no API key required."""
+    lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
 
     email = heuristics.extract_email(text)
     phone = heuristics.extract_phone(text)

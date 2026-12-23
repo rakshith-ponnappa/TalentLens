@@ -1,5 +1,5 @@
 """
-interview_gen.py  –  Generate targeted interview questionnaires.
+interview_gen.py  -  Generate targeted interview questionnaires.
 
 Produces role-specific, skill-gap-aware questions based on:
   1. JD requirements vs candidate skills (gap analysis)
@@ -7,27 +7,22 @@ Produces role-specific, skill-gap-aware questions based on:
   3. Verification findings (areas needing clarification)
   4. Behavioural/STAR-format questions tailored to experience level
 """
+
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
+from agents import ConsensusResult
 from models import CandidateProfile, CandidateScore, JDCriteria
-
-# Try importing agent types  –  optional dependency
-try:
-    from agents import ConsensusResult
-except ImportError:
-    ConsensusResult = None
 
 
 @dataclass
 class InterviewQuestion:
-    category: str           # "Technical" / "Behavioural" / "Security" / "Design" / "Situational"
+    category: str  # "Technical" / "Behavioural" / "Security" / "Design" / "Situational"
     question: str
-    rationale: str          # why this question matters for this candidate
-    difficulty: str         # "Basic" / "Intermediate" / "Advanced"
-    target_skill: str       # which skill/gap this probes
+    rationale: str  # why this question matters for this candidate
+    difficulty: str  # "Basic" / "Intermediate" / "Advanced"
+    target_skill: str  # which skill/gap this probes
     suggested_followup: str
 
 
@@ -37,7 +32,7 @@ class InterviewQuestionnaire:
     role_title: str
     generated_at: str
     total_questions: int
-    sections: dict[str, list[InterviewQuestion]]   # category → questions
+    sections: dict[str, list[InterviewQuestion]]  # category → questions
     skill_gaps_addressed: list[str]
     summary: str
 
@@ -100,48 +95,63 @@ _TECHNICAL_TEMPLATES = {
 }
 
 _BEHAVIOURAL_TEMPLATES = [
-    ("Tell me about a time you had to make a critical technical decision under pressure. What was the outcome?",
-     "decision-making", "Intermediate"),
-    ("Describe a situation where you disagreed with a team member on a technical approach. How did you resolve it?",
-     "collaboration", "Basic"),
-    ("Tell me about the most complex system you helped design or build. What were the trade-offs?",
-     "system design", "Advanced"),
-    ("Describe a production incident you handled. What was your approach and what did you learn?",
-     "incident response", "Intermediate"),
-    ("How do you stay current with new technologies? Give an example of something you learned recently and applied.",
-     "learning", "Basic"),
-    ("Tell me about a time you had to onboard to a new codebase quickly. What strategy did you use?",
-     "adaptability", "Basic"),
-    ("Describe a time you mentored a junior team member. What was the challenge?",
-     "leadership", "Intermediate"),
-    ("Tell me about a project where requirements changed significantly mid-stream. How did you adapt?",
-     "agility", "Intermediate"),
+    (
+        "Tell me about a time you had to make a critical technical decision under pressure. What was the outcome?",
+        "decision-making",
+        "Intermediate",
+    ),
+    (
+        "Describe a situation where you disagreed with a team member on a technical approach. How did you resolve it?",
+        "collaboration",
+        "Basic",
+    ),
+    (
+        "Tell me about the most complex system you helped design or build. What were the trade-offs?",
+        "system design",
+        "Advanced",
+    ),
+    (
+        "Describe a production incident you handled. What was your approach and what did you learn?",
+        "incident response",
+        "Intermediate",
+    ),
+    (
+        "How do you stay current with new technologies? Give an example of something you learned recently and applied.",
+        "learning",
+        "Basic",
+    ),
+    (
+        "Tell me about a time you had to onboard to a new codebase quickly. What strategy did you use?",
+        "adaptability",
+        "Basic",
+    ),
+    ("Describe a time you mentored a junior team member. What was the challenge?", "leadership", "Intermediate"),
+    (
+        "Tell me about a project where requirements changed significantly mid-stream. How did you adapt?",
+        "agility",
+        "Intermediate",
+    ),
 ]
 
 _SITUATIONAL_TEMPLATES = {
     "Junior": [
-        ("If you encountered a bug in production that you caused, what steps would you take?",
-         "accountability"),
-        ("How would you approach learning a new technology required for your role?",
-         "learning"),
+        ("If you encountered a bug in production that you caused, what steps would you take?", "accountability"),
+        ("How would you approach learning a new technology required for your role?", "learning"),
     ],
     "Mid": [
-        ("A stakeholder asks for an urgent feature that would require technical debt. How do you handle it?",
-         "prioritisation"),
-        ("You notice a colleague's code has a security vulnerability in a PR. How do you address it?",
-         "communication"),
+        (
+            "A stakeholder asks for an urgent feature that would require technical debt. How do you handle it?",
+            "prioritisation",
+        ),
+        ("You notice a colleague's code has a security vulnerability in a PR. How do you address it?", "communication"),
     ],
     "Senior": [
-        ("You're asked to reduce infrastructure costs by 30%. Walk me through your approach.",
-         "strategy"),
-        ("Two teams need conflicting architectural decisions. How do you facilitate resolution?",
-         "leadership"),
+        ("You're asked to reduce infrastructure costs by 30%. Walk me through your approach.", "strategy"),
+        ("Two teams need conflicting architectural decisions. How do you facilitate resolution?", "leadership"),
     ],
     "Lead": [
-        ("How would you build a platform engineering team from scratch?",
-         "team building"),
-        ("Describe how you'd create a technical roadmap for the next 12 months.",
-         "vision"),
+        ("How would you build a platform engineering team from scratch?", "team building"),
+        ("Describe how you'd create a technical roadmap for the next 12 months.", "vision"),
     ],
 }
 
@@ -150,11 +160,12 @@ _SITUATIONAL_TEMPLATES = {
 # Generator
 # ---------------------------------------------------------------------------
 
+
 def generate_questionnaire(
     candidate: CandidateProfile,
     jd: JDCriteria,
     score: CandidateScore,
-    consensus: object = None,  # ConsensusResult
+    consensus: ConsensusResult | None = None,
 ) -> InterviewQuestionnaire:
     """Generate a complete interview questionnaire for a candidate."""
     from datetime import datetime
@@ -179,23 +190,27 @@ def generate_questionnaire(
 
         if matched_template:
             for q_text, diff in matched_template[:2]:
-                technical_qs.append(InterviewQuestion(
-                    category="Technical",
-                    question=q_text,
-                    rationale=f"Candidate is missing required skill: {skill}",
-                    difficulty=diff,
-                    target_skill=skill,
-                    suggested_followup=f"Can you provide a specific example of using {skill} in production?",
-                ))
+                technical_qs.append(
+                    InterviewQuestion(
+                        category="Technical",
+                        question=q_text,
+                        rationale=f"Candidate is missing required skill: {skill}",
+                        difficulty=diff,
+                        target_skill=skill,
+                        suggested_followup=f"Can you provide a specific example of using {skill} in production?",
+                    )
+                )
         else:
-            technical_qs.append(InterviewQuestion(
-                category="Technical",
-                question=f"Describe your experience with {skill}. How have you used it in your projects?",
-                rationale=f"Required skill '{skill}' not found in resume",
-                difficulty="Intermediate",
-                target_skill=skill,
-                suggested_followup=f"How would you approach learning {skill} if you haven't used it before?",
-            ))
+            technical_qs.append(
+                InterviewQuestion(
+                    category="Technical",
+                    question=f"Describe your experience with {skill}. How have you used it in your projects?",
+                    rationale=f"Required skill '{skill}' not found in resume",
+                    difficulty="Intermediate",
+                    target_skill=skill,
+                    suggested_followup=f"How would you approach learning {skill} if you haven't used it before?",
+                )
+            )
 
     # Role-specific technical depth questions
     resume_lower = candidate.raw_text.lower()
@@ -203,14 +218,16 @@ def generate_questionnaire(
         if key in resume_lower:
             # Candidate claims this skill — probe depth
             q_text, diff = templates[-1]  # use hardest question
-            technical_qs.append(InterviewQuestion(
-                category="Technical",
-                question=q_text,
-                rationale=f"Candidate claims {key} experience — validating depth",
-                difficulty=diff,
-                target_skill=key,
-                suggested_followup=f"What's a common pitfall with {key} that you've encountered?",
-            ))
+            technical_qs.append(
+                InterviewQuestion(
+                    category="Technical",
+                    question=q_text,
+                    rationale=f"Candidate claims {key} experience — validating depth",
+                    difficulty=diff,
+                    target_skill=key,
+                    suggested_followup=f"What's a common pitfall with {key} that you've encountered?",
+                )
+            )
 
     sections["Technical"] = technical_qs[:8]
 
@@ -223,14 +240,16 @@ def generate_questionnaire(
         if candidate.total_experience_years > 8 and diff == "Basic":
             continue
 
-        behavioural_qs.append(InterviewQuestion(
-            category="Behavioural",
-            question=q_text,
-            rationale=f"Assessing {target} for {jd.role_level} level role",
-            difficulty=diff,
-            target_skill=target,
-            suggested_followup="What would you do differently if you faced the same situation today?",
-        ))
+        behavioural_qs.append(
+            InterviewQuestion(
+                category="Behavioural",
+                question=q_text,
+                rationale=f"Assessing {target} for {jd.role_level} level role",
+                difficulty=diff,
+                target_skill=target,
+                suggested_followup="What would you do differently if you faced the same situation today?",
+            )
+        )
 
     sections["Behavioural"] = behavioural_qs[:4]
 
@@ -238,29 +257,33 @@ def generate_questionnaire(
     level = jd.role_level if jd.role_level in _SITUATIONAL_TEMPLATES else "Mid"
     situational_qs = []
     for q_text, target in _SITUATIONAL_TEMPLATES.get(level, _SITUATIONAL_TEMPLATES["Mid"]):
-        situational_qs.append(InterviewQuestion(
-            category="Situational",
-            question=q_text,
-            rationale=f"Role-level ({level}) situational assessment: {target}",
-            difficulty="Intermediate",
-            target_skill=target,
-            suggested_followup="How would the outcome change in a different organisational context?",
-        ))
+        situational_qs.append(
+            InterviewQuestion(
+                category="Situational",
+                question=q_text,
+                rationale=f"Role-level ({level}) situational assessment: {target}",
+                difficulty="Intermediate",
+                target_skill=target,
+                suggested_followup="How would the outcome change in a different organisational context?",
+            )
+        )
     sections["Situational"] = situational_qs
 
     # --- 4. Agent-driven Questions (from consensus) ---
-    if consensus and hasattr(consensus, "evaluations"):
+    if consensus:
         agent_qs = []
         for ev in consensus.evaluations:
             for q in ev.key_questions[:1]:  # top question per agent
-                agent_qs.append(InterviewQuestion(
-                    category=f"Agent: {ev.agent_name}",
-                    question=q,
-                    rationale=f"{ev.agent_name} perspective — {ev.persona} focus",
-                    difficulty="Intermediate",
-                    target_skill=ev.persona.lower(),
-                    suggested_followup="",
-                ))
+                agent_qs.append(
+                    InterviewQuestion(
+                        category=f"Agent: {ev.agent_name}",
+                        question=q,
+                        rationale=f"{ev.agent_name} perspective — {ev.persona} focus",
+                        difficulty="Intermediate",
+                        target_skill=ev.persona.lower(),
+                        suggested_followup="",
+                    )
+                )
         if agent_qs:
             sections["Agent Panel"] = agent_qs
 
@@ -271,28 +294,32 @@ def generate_questionnaire(
         # Unverified companies
         unverified = [c.name for c in ver.companies if not c.found]
         if unverified:
-            verification_qs.append(InterviewQuestion(
-                category="Verification",
-                question=f"We couldn't verify {'these companies' if len(unverified) > 1 else 'this company'}: "
-                         f"{', '.join(unverified[:3])}. Can you provide more details about your role there?",
-                rationale="Company verification failed — need candidate clarification",
-                difficulty="Basic",
-                target_skill="experience verification",
-                suggested_followup="Can you provide a reference from this company?",
-            ))
+            verification_qs.append(
+                InterviewQuestion(
+                    category="Verification",
+                    question=f"We couldn't verify {'these companies' if len(unverified) > 1 else 'this company'}: "
+                    f"{', '.join(unverified[:3])}. Can you provide more details about your role there?",
+                    rationale="Company verification failed — need candidate clarification",
+                    difficulty="Basic",
+                    target_skill="experience verification",
+                    suggested_followup="Can you provide a reference from this company?",
+                )
+            )
 
         # Timeline gaps
         if ver.identity and ver.identity.timeline and ver.identity.timeline.has_gaps:
             for gap in ver.identity.timeline.gap_details[:2]:
-                verification_qs.append(InterviewQuestion(
-                    category="Verification",
-                    question=f"There appears to be a gap in your timeline: {gap}. "
-                             f"Can you tell us about this period?",
-                    rationale="Employment timeline gap detected",
-                    difficulty="Basic",
-                    target_skill="timeline verification",
-                    suggested_followup="",
-                ))
+                verification_qs.append(
+                    InterviewQuestion(
+                        category="Verification",
+                        question=f"There appears to be a gap in your timeline: {gap}. "
+                        f"Can you tell us about this period?",
+                        rationale="Employment timeline gap detected",
+                        difficulty="Basic",
+                        target_skill="timeline verification",
+                        suggested_followup="",
+                    )
+                )
 
     if verification_qs:
         sections["Verification"] = verification_qs
@@ -305,7 +332,9 @@ def generate_questionnaire(
         f"Contains {total} questions across {len(sections)} sections.",
     ]
     if skill_gaps_addressed:
-        summary_parts.append(f"Addresses {len(skill_gaps_addressed)} skill gaps: {', '.join(skill_gaps_addressed[:5])}.")
+        summary_parts.append(
+            f"Addresses {len(skill_gaps_addressed)} skill gaps: {', '.join(skill_gaps_addressed[:5])}."
+        )
 
     return InterviewQuestionnaire(
         candidate_name=candidate.name,
@@ -322,16 +351,18 @@ def generate_questionnaire(
 # DOCX Export
 # ---------------------------------------------------------------------------
 
+
 def export_questionnaire_docx(q: InterviewQuestionnaire) -> bytes:
     """Generate a professional DOCX document from an InterviewQuestionnaire.
 
     Returns the DOCX file contents as bytes (ready for download).
     """
-    from docx import Document
-    from docx.shared import Pt, Inches, Cm, RGBColor
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
-    from docx.enum.table import WD_TABLE_ALIGNMENT
     import io
+
+    from docx import Document
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Pt, RGBColor
 
     doc = Document()
 
@@ -343,24 +374,24 @@ def export_questionnaire_docx(q: InterviewQuestionnaire) -> bytes:
         section.right_margin = Cm(2.5)
 
     # Default font
-    style = doc.styles['Normal']
+    style = doc.styles["Normal"]
     font = style.font
-    font.name = 'Calibri'
+    font.name = "Calibri"
     font.size = Pt(11)
     font.color.rgb = RGBColor(0x33, 0x33, 0x33)
 
     # Title
-    title = doc.add_heading('Interview Questionnaire', level=0)
+    title = doc.add_heading("Interview Questionnaire", level=0)
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
     for run in title.runs:
-        run.font.color.rgb = RGBColor(0x1a, 0x1a, 0x2e)
+        run.font.color.rgb = RGBColor(0x1A, 0x1A, 0x2E)
 
     # Subtitle
     subtitle = doc.add_paragraph()
     subtitle.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = subtitle.add_run(f'{q.role_title}')
+    run = subtitle.add_run(f"{q.role_title}")
     run.font.size = Pt(16)
-    run.font.color.rgb = RGBColor(0x3b, 0x82, 0xf6)
+    run.font.color.rgb = RGBColor(0x3B, 0x82, 0xF6)
     run.bold = True
 
     # Candidate info table
@@ -368,10 +399,10 @@ def export_questionnaire_docx(q: InterviewQuestionnaire) -> bytes:
     info_table = doc.add_table(rows=4, cols=2)
     info_table.alignment = WD_TABLE_ALIGNMENT.CENTER
     info_data = [
-        ('Candidate', q.candidate_name),
-        ('Role', q.role_title),
-        ('Generated', q.generated_at[:10] if len(q.generated_at) >= 10 else q.generated_at),
-        ('Total Questions', str(q.total_questions)),
+        ("Candidate", q.candidate_name),
+        ("Role", q.role_title),
+        ("Generated", q.generated_at[:10] if len(q.generated_at) >= 10 else q.generated_at),
+        ("Total Questions", str(q.total_questions)),
     ]
     for i, (label, value) in enumerate(info_data):
         cell_label = info_table.cell(i, 0)
@@ -390,39 +421,39 @@ def export_questionnaire_docx(q: InterviewQuestionnaire) -> bytes:
     if q.skill_gaps_addressed:
         doc.add_paragraph()
         p = doc.add_paragraph()
-        run = p.add_run('Skill Gaps to Probe: ')
+        run = p.add_run("Skill Gaps to Probe: ")
         run.bold = True
         run.font.size = Pt(11)
-        run.font.color.rgb = RGBColor(0xef, 0x44, 0x44)
-        run = p.add_run(', '.join(q.skill_gaps_addressed))
+        run.font.color.rgb = RGBColor(0xEF, 0x44, 0x44)
+        run = p.add_run(", ".join(q.skill_gaps_addressed))
         run.font.size = Pt(11)
 
     doc.add_paragraph()
 
     # Sections
-    _DIFFICULTY_COLORS = {
-        'Basic': RGBColor(0x10, 0xb9, 0x81),
-        'Intermediate': RGBColor(0xf5, 0x9e, 0x0b),
-        'Advanced': RGBColor(0xef, 0x44, 0x44),
+    difficulty_colors = {
+        "Basic": RGBColor(0x10, 0xB9, 0x81),
+        "Intermediate": RGBColor(0xF5, 0x9E, 0x0B),
+        "Advanced": RGBColor(0xEF, 0x44, 0x44),
     }
 
     for section_name, questions in q.sections.items():
         # Section header
-        heading = doc.add_heading(f'{section_name} ({len(questions)} questions)', level=1)
+        heading = doc.add_heading(f"{section_name} ({len(questions)} questions)", level=1)
         for run in heading.runs:
-            run.font.color.rgb = RGBColor(0x0f, 0x34, 0x60)
+            run.font.color.rgb = RGBColor(0x0F, 0x34, 0x60)
 
         for i, qq in enumerate(questions, 1):
             # Question number + difficulty badge
             p_q = doc.add_paragraph()
-            run_num = p_q.add_run(f'Q{i}. ')
+            run_num = p_q.add_run(f"Q{i}. ")
             run_num.bold = True
             run_num.font.size = Pt(11)
 
-            run_diff = p_q.add_run(f'[{qq.difficulty}] ')
+            run_diff = p_q.add_run(f"[{qq.difficulty}] ")
             run_diff.bold = True
             run_diff.font.size = Pt(9)
-            run_diff.font.color.rgb = _DIFFICULTY_COLORS.get(qq.difficulty, RGBColor(0x94, 0xa3, 0xb8))
+            run_diff.font.color.rgb = difficulty_colors.get(qq.difficulty, RGBColor(0x94, 0xA3, 0xB8))
 
             run_question = p_q.add_run(qq.question)
             run_question.font.size = Pt(11)
@@ -431,43 +462,43 @@ def export_questionnaire_docx(q: InterviewQuestionnaire) -> bytes:
             if qq.target_skill:
                 p_target = doc.add_paragraph()
                 p_target.paragraph_format.left_indent = Cm(1)
-                run = p_target.add_run(f'Target: {qq.target_skill}')
+                run = p_target.add_run(f"Target: {qq.target_skill}")
                 run.italic = True
                 run.font.size = Pt(9)
-                run.font.color.rgb = RGBColor(0x64, 0x74, 0x8b)
+                run.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
 
             # Rationale
             if qq.rationale:
                 p_rat = doc.add_paragraph()
                 p_rat.paragraph_format.left_indent = Cm(1)
-                run = p_rat.add_run(f'Rationale: {qq.rationale}')
+                run = p_rat.add_run(f"Rationale: {qq.rationale}")
                 run.italic = True
                 run.font.size = Pt(9)
-                run.font.color.rgb = RGBColor(0x94, 0xa3, 0xb8)
+                run.font.color.rgb = RGBColor(0x94, 0xA3, 0xB8)
 
             # Follow-up
             if qq.suggested_followup:
                 p_fu = doc.add_paragraph()
                 p_fu.paragraph_format.left_indent = Cm(1)
-                run = p_fu.add_run(f'Follow-up: {qq.suggested_followup}')
+                run = p_fu.add_run(f"Follow-up: {qq.suggested_followup}")
                 run.italic = True
                 run.font.size = Pt(9)
-                run.font.color.rgb = RGBColor(0x94, 0xa3, 0xb8)
+                run.font.color.rgb = RGBColor(0x94, 0xA3, 0xB8)
 
             # Notes area (blank line for interviewer)
             p_notes = doc.add_paragraph()
             p_notes.paragraph_format.left_indent = Cm(1)
-            run = p_notes.add_run('Notes: ____________________________________________________________')
+            run = p_notes.add_run("Notes: ____________________________________________________________")
             run.font.size = Pt(9)
-            run.font.color.rgb = RGBColor(0xbd, 0xbd, 0xbd)
+            run.font.color.rgb = RGBColor(0xBD, 0xBD, 0xBD)
 
     # Footer
     doc.add_paragraph()
     footer = doc.add_paragraph()
     footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = footer.add_run(f'Generated by Resume Screener Pro • {q.generated_at[:10]}')
+    run = footer.add_run(f"Generated by Resume Screener Pro • {q.generated_at[:10]}")
     run.font.size = Pt(8)
-    run.font.color.rgb = RGBColor(0x94, 0xa3, 0xb8)
+    run.font.color.rgb = RGBColor(0x94, 0xA3, 0xB8)
     run.italic = True
 
     # Save to bytes

@@ -73,6 +73,7 @@ class TestAddCandidate:
     def test_custom_initial_stage(self):
         cid = add_candidate(name="Carol", stage=Stage.PARSED)
         cand = get_candidate(cid)
+        assert cand is not None
         assert cand.current_stage == Stage.PARSED
 
     def test_initial_transition_logged(self):
@@ -88,6 +89,7 @@ class TestTransition:
         cid = add_candidate(name="Eve")
         assert transition(cid, Stage.PARSED) is True
         cand = get_candidate(cid)
+        assert cand is not None
         assert cand.current_stage == Stage.PARSED
 
     def test_invalid_transition_raises(self):
@@ -118,6 +120,7 @@ class TestTransition:
         ]:
             transition(cid, next_stage)
         cand = get_candidate(cid)
+        assert cand is not None
         assert cand.current_stage == Stage.HIRED
 
     def test_transition_audit_trail(self):
@@ -151,6 +154,7 @@ class TestUpdateScore:
         cid = add_candidate(name="Kim")
         update_score(cid, 91.5, "A+")
         cand = get_candidate(cid)
+        assert cand is not None
         assert cand.score == 91.5
         assert cand.grade == "A+"
 
@@ -160,6 +164,7 @@ class TestTags:
         cid = add_candidate(name="Leo")
         add_tags(cid, ["strong", "referred"])
         cand = get_candidate(cid)
+        assert cand is not None
         assert "strong" in cand.tags
         assert "referred" in cand.tags
 
@@ -168,6 +173,7 @@ class TestTags:
         add_tags(cid, ["a", "b"])
         add_tags(cid, ["b", "c"])
         cand = get_candidate(cid)
+        assert cand is not None
         assert sorted(cand.tags) == ["a", "b", "c"]
 
 
@@ -176,6 +182,7 @@ class TestNotes:
         cid = add_candidate(name="Nina")
         update_notes(cid, "Great communicator")
         cand = get_candidate(cid)
+        assert cand is not None
         assert cand.notes == "Great communicator"
 
 

@@ -1,9 +1,9 @@
 """
 Page 6: Comparison Matrix — Side-by-side 9-dimension radar charts and ranking.
 """
+
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -22,6 +22,9 @@ if "scored_candidates" not in st.session_state:
 scores = st.session_state["scored_candidates"]
 red_flags = st.session_state.get("red_flag_reports", {})
 jd = st.session_state.get("jd_criteria")
+if jd is None:
+    st.warning("No job description loaded. Analyze a JD first.")
+    st.stop()
 
 if len(scores) < 2:
     st.info("Need at least 2 candidates for comparison.")
@@ -33,9 +36,9 @@ if len(scores) < 2:
 
 names = [s.candidate.name for s in scores]
 selected = st.multiselect(
-    "Select candidates to compare (2–5)",
+    "Select candidates to compare (2-5)",
     names,
-    default=names[:min(3, len(names))],
+    default=names[: min(3, len(names))],
     max_selections=5,
 )
 
@@ -69,17 +72,19 @@ try:
         dims = [d.name for d in entry.dimensions]
         vals = [d.raw_score for d in entry.dimensions]
         # Close the polygon
-        dims_closed = dims + [dims[0]]
-        vals_closed = vals + [vals[0]]
+        dims_closed = [*dims, dims[0]]
+        vals_closed = [*vals, vals[0]]
 
-        fig.add_trace(go.Scatterpolar(
-            r=vals_closed,
-            theta=dims_closed,
-            fill="toself",
-            name=entry.name,
-            line=dict(color=colors[i % len(colors)]),
-            opacity=0.7,
-        ))
+        fig.add_trace(
+            go.Scatterpolar(
+                r=vals_closed,
+                theta=dims_closed,
+                fill="toself",
+                name=entry.name,
+                line=dict(color=colors[i % len(colors)]),
+                opacity=0.7,
+            )
+        )
 
     fig.update_layout(
         polar=dict(
@@ -93,7 +98,7 @@ try:
         height=500,
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 except ImportError:
     st.warning("Install `plotly` for radar charts: `pip install plotly`")
@@ -116,7 +121,7 @@ table_data = {"Dimension": dimensions}
 for entry in comparison.candidates:
     table_data[entry.name] = [f"{d.raw_score:.0f}" for d in entry.dimensions]
 
-st.dataframe(table_data, use_container_width=True, hide_index=True)
+st.dataframe(table_data, width="stretch", hide_index=True)
 
 # ---------------------------------------------------------------------------
 # Overall comparison

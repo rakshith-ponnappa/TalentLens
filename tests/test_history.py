@@ -15,6 +15,7 @@ from history import (
     get_stats_summary,
     save_jd,
     save_session,
+    update_jd,
 )
 
 
@@ -64,6 +65,13 @@ class TestJDs:
         jd = get_jd(jid)
         assert jd is not None
         assert jd["name"] == "Another JD"
+
+    def test_update_jd_changes_only_given_fields(self):
+        jid = save_jd(name="Old", jd_text="Keep me", tags=["a"])
+        assert update_jd(jid, name="New", tags=[]) is True
+        jd = get_jd(jid)
+        assert jd is not None
+        assert (jd["name"], jd["jd_text"], jd["tags"]) == ("New", "Keep me", [])
 
     def test_delete_jd(self):
         jid = save_jd(name="Del JD", jd_text="Delete me")

@@ -1,6 +1,7 @@
 """
 Page 4: Results & Rankings — Detailed candidate scores, drill-down, red flags.
 """
+
 from __future__ import annotations
 
 import sys
@@ -9,6 +10,8 @@ from pathlib import Path
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from config import load_config
 
 st.header("🏆 Results & Rankings")
 
@@ -33,7 +36,11 @@ with col2:
 with col3:
     st.metric("Top Score", f"{scores[0].overall_score:.1f} ({scores[0].grade})" if scores else "—")
 with col4:
-    flagged = sum(1 for s in scores if red_flag_reports.get(s.candidate.name) and red_flag_reports[s.candidate.name].total_flags > 0)
+    flagged = sum(
+        1
+        for s in scores
+        if red_flag_reports.get(s.candidate.name) and red_flag_reports[s.candidate.name].total_flags > 0
+    )
     st.metric("Flagged", f"{flagged}/{len(scores)}")
 
 st.divider()
@@ -48,21 +55,23 @@ st.subheader("Rankings")
 rows = []
 for s in scores:
     rf = red_flag_reports.get(s.candidate.name)
-    rows.append({
-        "Rank": s.rank,
-        "Candidate": s.candidate.name,
-        "Score": f"{s.overall_score:.1f}",
-        "Grade": s.grade,
-        "Experience": f"{s.candidate.total_experience_years:.1f} yrs",
-        "Required Skills": f"{len(s.matched_required_skills)}/{len(s.matched_required_skills) + len(s.missing_required_skills)}",
-        "Trust": f"{s.verification.overall_trust_score:.0%}",
-        "Flags": rf.total_flags if rf else 0,
-        "Risk": rf.risk_level if rf else "—",
-    })
+    rows.append(
+        {
+            "Rank": s.rank,
+            "Candidate": s.candidate.name,
+            "Score": f"{s.overall_score:.1f}",
+            "Grade": s.grade,
+            "Experience": f"{s.candidate.total_experience_years:.1f} yrs",
+            "Required Skills": f"{len(s.matched_required_skills)}/{len(s.matched_required_skills) + len(s.missing_required_skills)}",
+            "Trust": f"{s.verification.overall_trust_score:.0%}",
+            "Flags": rf.total_flags if rf else 0,
+            "Risk": rf.risk_level if rf else "—",
+        }
+    )
 
 st.dataframe(
     rows,
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
     column_config={
         "Score": st.column_config.NumberColumn(format="%.1f"),
@@ -111,22 +120,23 @@ if selected_name:
     with tab_scores:
         st.markdown(f"**Overall: {sc.overall_score:.1f}/100**")
         breakdown = sc.breakdown
+        weights = load_config().weights
 
         components = [
-            ("Required Skills", breakdown.required_skills, 35),
-            ("Preferred Skills", breakdown.preferred_skills, 15),
-            ("Experience", breakdown.experience, 25),
-            ("Education", breakdown.education, 10),
-            ("Certifications", breakdown.certifications, 10),
-            ("Semantic", breakdown.semantic_similarity, 5),
+            ("Required Skills", breakdown.required_skills, weights.required_skills),
+            ("Preferred Skills", breakdown.preferred_skills, weights.preferred_skills),
+            ("Experience", breakdown.experience, weights.experience),
+            ("Education", breakdown.education, weights.education),
+            ("Certifications", breakdown.certifications, weights.certifications),
+            ("Semantic", breakdown.semantic_similarity, weights.semantic),
         ]
 
         for name, score, weight in components:
             col_label, col_bar, col_score = st.columns([3, 7, 2])
             with col_label:
-                st.markdown(f"**{name}** (×{weight}%)")
+                st.markdown(f"**{name}** ({weight}%)")
             with col_bar:
-                pct = min(score, 100)
+                pct = min(score / weight * 100, 100) if weight else 0
                 color = "#22c55e" if pct >= 70 else "#eab308" if pct >= 50 else "#ef4444"
                 st.markdown(
                     f'<div style="background:#334155;border-radius:6px;height:20px;overflow:hidden">'
@@ -157,7 +167,7 @@ if selected_name:
         st.markdown(f"**All Candidate Skills ({len(cand.skills)})**")
         skill_html = " ".join(
             f'<span style="display:inline-block;background:rgba(56,189,248,0.12);color:#38bdf8;'
-            f'border:1px solid rgba(56,189,248,0.25);padding:0.2rem 0.5rem;margin:0.15rem;'
+            f"border:1px solid rgba(56,189,248,0.25);padding:0.2rem 0.5rem;margin:0.15rem;"
             f'border-radius:6px;font-size:0.8rem">{sk}</span>'
             for sk in cand.skills
         )
@@ -197,8 +207,8 @@ if selected_name:
         if ver.companies:
             st.markdown("**Company Verification**")
             for cv in ver.companies:
-                status = "✅" if cv.verified else "❓"
-                st.markdown(f"- {status} **{cv.company_name}** — {cv.method or 'N/A'}")
+                status = "✅" if cv.found else "❓"
+                st.markdown(f"- {status} **{cv.name}** ({cv.source or 'N/A'})")
                 if cv.notes:
                     st.caption(cv.notes)
 
@@ -206,13 +216,13 @@ if selected_name:
         if ver.certifications:
             st.markdown("**Certification Verification**")
             for cv in ver.certifications:
-                status = "✅" if cv.verified else "❓"
-                st.markdown(f"- {status} **{cv.cert_name}** — {cv.method or 'N/A'}")
+                status = "✅" if cv.found_in_registry else "❓"
+                st.markdown(f"- {status} **{cv.name}** ({cv.issuer or 'N/A'})")
 
         # LinkedIn
         if ver.linkedin:
             lv = ver.linkedin
-            status = "✅" if lv.profile_found else "❓"
+            status = "✅" if lv.url_resolves else "❓"
             st.markdown(f"**LinkedIn:** {status}")
             if lv.url:
                 st.markdown(f"URL: {lv.url}")
@@ -227,12 +237,12 @@ if selected_name:
             risk_class = f"risk-{rf.risk_level}"
             st.markdown(
                 f'Risk: <span class="{risk_class}">{rf.risk_level.upper()}</span> '
-                f'({rf.risk_score:.0%} score) · {rf.total_flags} flag(s)',
+                f"({rf.risk_score:.0%} score) · {rf.total_flags} flag(s)",
                 unsafe_allow_html=True,
             )
 
             for flag in rf.flags:
-                severity_icon = {"critical": "🔴", "warning": "🟡", "info": "ℹ️"}.get(flag.severity, "⚪")
+                severity_icon = {"critical": "🔴", "warning": "🟡", "info": "🔵"}.get(flag.severity, "⚪")
                 with st.container():
                     st.markdown(f"{severity_icon} **{flag.category}** — {flag.message}")
                     if flag.detail:

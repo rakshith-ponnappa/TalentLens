@@ -1,5 +1,5 @@
 """
-comparator.py  –  Multi-Candidate Comparison Engine.
+comparator.py  -  Multi-Candidate Comparison Engine.
 
 Generates side-by-side comparison matrices, radar charts data,
 and gap analysis across multiple candidates.
@@ -18,35 +18,36 @@ Comparison dimensions:
   8. Career Trajectory  (5%)   — growth pattern (title progression)
   9. Diversity of Exp   (5%)   — breadth of companies/industries
 """
+
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
 from models import CandidateScore, JDCriteria
-
+from red_flags import RedFlagReport
 
 # ---------------------------------------------------------------------------
 # Data classes
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class DimensionScore:
     name: str
-    weight: float         # 0–1
-    raw_score: float      # 0–100
-    weighted_score: float # raw * weight
+    weight: float  # 0-1
+    raw_score: float  # 0-100
+    weighted_score: float  # raw * weight
     detail: str
 
 
 @dataclass
 class CandidateComparison:
     name: str
-    overall_composite: float      # 0–100 weighted across all dimensions
+    overall_composite: float  # 0-100 weighted across all dimensions
     grade: str
     dimensions: list[DimensionScore]
-    strengths: list[str]          # Top 3 dimensions
-    weaknesses: list[str]         # Bottom 3 dimensions
+    strengths: list[str]  # Top 3 dimensions
+    weaknesses: list[str]  # Bottom 3 dimensions
     radar_data: dict[str, float]  # dimension_name → 0-100 (for radar chart)
 
 
@@ -55,9 +56,9 @@ class ComparisonMatrix:
     jd_title: str
     candidates: list[CandidateComparison]
     dimension_names: list[str]
-    best_per_dimension: dict[str, str]    # dimension → candidate name
+    best_per_dimension: dict[str, str]  # dimension → candidate name
     overall_recommendation: str
-    stack_rank: list[str]                  # ordered candidate names
+    stack_rank: list[str]  # ordered candidate names
 
 
 # ---------------------------------------------------------------------------
@@ -81,10 +82,11 @@ _DIMENSION_WEIGHTS = {
 # Public API
 # ---------------------------------------------------------------------------
 
+
 def compare_candidates(
     scores: list[CandidateScore],
     jd: JDCriteria,
-    red_flag_reports: dict[str, "RedFlagReport"] | None = None,
+    red_flag_reports: dict[str, RedFlagReport] | None = None,
 ) -> ComparisonMatrix:
     """Generate a full comparison matrix across all dimensions."""
     candidates = []
@@ -103,15 +105,17 @@ def compare_candidates(
 
         radar = {d.name: d.raw_score for d in dims}
 
-        candidates.append(CandidateComparison(
-            name=s.candidate.name,
-            overall_composite=round(composite, 1),
-            grade=grade,
-            dimensions=dims,
-            strengths=strengths,
-            weaknesses=weaknesses,
-            radar_data=radar,
-        ))
+        candidates.append(
+            CandidateComparison(
+                name=s.candidate.name,
+                overall_composite=round(composite, 1),
+                grade=grade,
+                dimensions=dims,
+                strengths=strengths,
+                weaknesses=weaknesses,
+                radar_data=radar,
+            )
+        )
 
     # Sort by composite
     candidates.sort(key=lambda c: c.overall_composite, reverse=True)
@@ -141,10 +145,11 @@ def compare_candidates(
 # Dimension computation
 # ---------------------------------------------------------------------------
 
+
 def _compute_dimensions(
     s: CandidateScore,
     jd: JDCriteria,
-    rf_report: Optional["RedFlagReport"] = None,
+    rf_report: RedFlagReport | None = None,
 ) -> list[DimensionScore]:
     """Compute all dimension scores for one candidate."""
     dims = []
@@ -156,32 +161,41 @@ def _compute_dimensions(
     pref_pct = len(s.matched_preferred_skills) / max(pref_total, 1) * 100
     skills_raw = req_pct * 0.7 + pref_pct * 0.3
     w = _DIMENSION_WEIGHTS["Skills Match"]
-    dims.append(DimensionScore(
-        name="Skills Match", weight=w,
-        raw_score=round(skills_raw, 1),
-        weighted_score=round(skills_raw * w, 2),
-        detail=f"{len(s.matched_required_skills)}/{req_total} required, {len(s.matched_preferred_skills)} preferred",
-    ))
+    dims.append(
+        DimensionScore(
+            name="Skills Match",
+            weight=w,
+            raw_score=round(skills_raw, 1),
+            weighted_score=round(skills_raw * w, 2),
+            detail=f"{len(s.matched_required_skills)}/{req_total} required, {len(s.matched_preferred_skills)} preferred",
+        )
+    )
 
     # 2. Experience Fit (20%)
     exp_raw = _experience_fit(s, jd)
     w = _DIMENSION_WEIGHTS["Experience Fit"]
-    dims.append(DimensionScore(
-        name="Experience Fit", weight=w,
-        raw_score=round(exp_raw, 1),
-        weighted_score=round(exp_raw * w, 2),
-        detail=f"{s.candidate.total_experience_years:.1f} yrs (need {jd.min_experience_years}-{jd.max_experience_years})",
-    ))
+    dims.append(
+        DimensionScore(
+            name="Experience Fit",
+            weight=w,
+            raw_score=round(exp_raw, 1),
+            weighted_score=round(exp_raw * w, 2),
+            detail=f"{s.candidate.total_experience_years:.1f} yrs (need {jd.min_experience_years}-{jd.max_experience_years})",
+        )
+    )
 
     # 3. Verification Trust (15%)
     trust_raw = s.verification.overall_trust_score * 100
     w = _DIMENSION_WEIGHTS["Verification Trust"]
-    dims.append(DimensionScore(
-        name="Verification Trust", weight=w,
-        raw_score=round(trust_raw, 1),
-        weighted_score=round(trust_raw * w, 2),
-        detail=f"Trust: {s.verification.overall_trust_score:.0%}",
-    ))
+    dims.append(
+        DimensionScore(
+            name="Verification Trust",
+            weight=w,
+            raw_score=round(trust_raw, 1),
+            weighted_score=round(trust_raw * w, 2),
+            detail=f"Trust: {s.verification.overall_trust_score:.0%}",
+        )
+    )
 
     # 4. Red Flag Risk (10%) — inverse: 100 = no risk, 0 = high risk
     risk_raw = 100.0
@@ -190,62 +204,80 @@ def _compute_dimensions(
         risk_raw = max(0, (1.0 - rf_report.risk_score) * 100)
         risk_detail = f"{rf_report.total_flags} flags ({rf_report.risk_level})"
     w = _DIMENSION_WEIGHTS["Red Flag Risk"]
-    dims.append(DimensionScore(
-        name="Red Flag Risk", weight=w,
-        raw_score=round(risk_raw, 1),
-        weighted_score=round(risk_raw * w, 2),
-        detail=risk_detail,
-    ))
+    dims.append(
+        DimensionScore(
+            name="Red Flag Risk",
+            weight=w,
+            raw_score=round(risk_raw, 1),
+            weighted_score=round(risk_raw * w, 2),
+            detail=risk_detail,
+        )
+    )
 
     # 5. Education Match (10%)
     edu_raw = s.breakdown.education / 10 * 100  # 10 is the max
     w = _DIMENSION_WEIGHTS["Education Match"]
-    dims.append(DimensionScore(
-        name="Education Match", weight=w,
-        raw_score=round(edu_raw, 1),
-        weighted_score=round(edu_raw * w, 2),
-        detail=f"Education score: {s.breakdown.education:.1f}/10",
-    ))
+    dims.append(
+        DimensionScore(
+            name="Education Match",
+            weight=w,
+            raw_score=round(edu_raw, 1),
+            weighted_score=round(edu_raw * w, 2),
+            detail=f"Education score: {s.breakdown.education:.1f}/10",
+        )
+    )
 
     # 6. Certification Fit (5%)
     cert_raw = s.breakdown.certifications / 10 * 100
     w = _DIMENSION_WEIGHTS["Certification Fit"]
-    dims.append(DimensionScore(
-        name="Certification Fit", weight=w,
-        raw_score=round(cert_raw, 1),
-        weighted_score=round(cert_raw * w, 2),
-        detail=f"Cert score: {s.breakdown.certifications:.1f}/10",
-    ))
+    dims.append(
+        DimensionScore(
+            name="Certification Fit",
+            weight=w,
+            raw_score=round(cert_raw, 1),
+            weighted_score=round(cert_raw * w, 2),
+            detail=f"Cert score: {s.breakdown.certifications:.1f}/10",
+        )
+    )
 
     # 7. Semantic Relevance (5%)
     sem_raw = s.breakdown.semantic_similarity / 5 * 100
     w = _DIMENSION_WEIGHTS["Semantic Relevance"]
-    dims.append(DimensionScore(
-        name="Semantic Relevance", weight=w,
-        raw_score=round(sem_raw, 1),
-        weighted_score=round(sem_raw * w, 2),
-        detail=f"Semantic: {s.breakdown.semantic_similarity:.1f}/5",
-    ))
+    dims.append(
+        DimensionScore(
+            name="Semantic Relevance",
+            weight=w,
+            raw_score=round(sem_raw, 1),
+            weighted_score=round(sem_raw * w, 2),
+            detail=f"Semantic: {s.breakdown.semantic_similarity:.1f}/5",
+        )
+    )
 
     # 8. Career Trajectory (5%)
     traj_raw = _career_trajectory(s)
     w = _DIMENSION_WEIGHTS["Career Trajectory"]
-    dims.append(DimensionScore(
-        name="Career Trajectory", weight=w,
-        raw_score=round(traj_raw, 1),
-        weighted_score=round(traj_raw * w, 2),
-        detail=f"Trajectory score: {traj_raw:.0f}/100",
-    ))
+    dims.append(
+        DimensionScore(
+            name="Career Trajectory",
+            weight=w,
+            raw_score=round(traj_raw, 1),
+            weighted_score=round(traj_raw * w, 2),
+            detail=f"Trajectory score: {traj_raw:.0f}/100",
+        )
+    )
 
     # 9. Experience Breadth (5%)
     breadth_raw = _experience_breadth(s)
     w = _DIMENSION_WEIGHTS["Experience Breadth"]
-    dims.append(DimensionScore(
-        name="Experience Breadth", weight=w,
-        raw_score=round(breadth_raw, 1),
-        weighted_score=round(breadth_raw * w, 2),
-        detail=f"Breadth: {breadth_raw:.0f}/100",
-    ))
+    dims.append(
+        DimensionScore(
+            name="Experience Breadth",
+            weight=w,
+            raw_score=round(breadth_raw, 1),
+            weighted_score=round(breadth_raw * w, 2),
+            detail=f"Breadth: {breadth_raw:.0f}/100",
+        )
+    )
 
     return dims
 
@@ -273,10 +305,20 @@ def _experience_fit(s: CandidateScore, jd: JDCriteria) -> float:
 def _career_trajectory(s: CandidateScore) -> float:
     """Assess career growth pattern from title progression."""
     title_levels = {
-        "intern": 0, "junior": 1, "associate": 2, "mid": 3,
-        "senior": 4, "staff": 5, "lead": 6, "principal": 7,
-        "director": 8, "vp": 9, "cto": 10, "head": 8,
-        "manager": 6, "architect": 7,
+        "intern": 0,
+        "junior": 1,
+        "associate": 2,
+        "mid": 3,
+        "senior": 4,
+        "staff": 5,
+        "lead": 6,
+        "principal": 7,
+        "director": 8,
+        "vp": 9,
+        "cto": 10,
+        "head": 8,
+        "manager": 6,
+        "architect": 7,
     }
 
     exps = s.candidate.experience
@@ -329,13 +371,20 @@ def _experience_breadth(s: CandidateScore) -> float:
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _grade(score: float) -> str:
-    if score >= 90: return "A+"
-    if score >= 80: return "A"
-    if score >= 70: return "B+"
-    if score >= 60: return "B"
-    if score >= 50: return "C"
-    if score >= 40: return "D"
+    if score >= 90:
+        return "A+"
+    if score >= 80:
+        return "A"
+    if score >= 70:
+        return "B+"
+    if score >= 60:
+        return "B"
+    if score >= 50:
+        return "C"
+    if score >= 40:
+        return "D"
     return "F"
 
 

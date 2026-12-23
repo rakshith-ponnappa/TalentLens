@@ -1,4 +1,5 @@
 """Quick smoke test for heuristic mode (no LLM key)."""
+
 import os
 import sys
 
@@ -12,58 +13,62 @@ from jd_analyzer import analyze_jd
 from resume_parser import parse_resume
 from scorer import score_candidate
 
-JD = "\n".join([
-    "AWS Migration Engineer - Senior",
-    "4+ Years Experience Required",
-    "",
-    "Requirements:",
-    "- 4+ years of hands-on AWS experience",
-    "- AWS services: EC2, S3, RDS, VPC, IAM, CloudWatch",
-    "- Cloud migration: lift-and-shift, re-platform, re-architecture",
-    "- Terraform and CloudFormation",
-    "- AWS DMS, AWS MGN, AWS Migration Hub",
-    "- Linux administration",
-    "- Python or Bash scripting",
-    "- Agile/DevOps",
-    "",
-    "Preferred:",
-    "- AWS Certified Solutions Architect Associate or Professional",
-    "- AWS Control Tower and AWS Organizations",
-    "- Kubernetes / EKS",
-    "- GitHub Actions or Jenkins",
-    "",
-    "Education: Bachelors degree in Computer Science",
-])
+JD = "\n".join(
+    [
+        "AWS Migration Engineer - Senior",
+        "4+ Years Experience Required",
+        "",
+        "Requirements:",
+        "- 4+ years of hands-on AWS experience",
+        "- AWS services: EC2, S3, RDS, VPC, IAM, CloudWatch",
+        "- Cloud migration: lift-and-shift, re-platform, re-architecture",
+        "- Terraform and CloudFormation",
+        "- AWS DMS, AWS MGN, AWS Migration Hub",
+        "- Linux administration",
+        "- Python or Bash scripting",
+        "- Agile/DevOps",
+        "",
+        "Preferred:",
+        "- AWS Certified Solutions Architect Associate or Professional",
+        "- AWS Control Tower and AWS Organizations",
+        "- Kubernetes / EKS",
+        "- GitHub Actions or Jenkins",
+        "",
+        "Education: Bachelors degree in Computer Science",
+    ]
+)
 
-RESUME = "\n".join([
-    "John Smith",
-    "john.smith@example.com | +1-555-123-4567",
-    "linkedin.com/in/johnsmith | github.com/jsmith",
-    "Austin, TX",
-    "",
-    "EXPERIENCE",
-    "",
-    "Senior Cloud Engineer | Acme Cloud Solutions | Jan 2021 - Present",
-    "Led AWS migration using lift-and-shift and re-platform strategies",
-    "Used AWS MGN and AWS DMS for migrations",
-    "Built Terraform modules for EC2, S3, RDS, VPC, IAM",
-    "Implemented AWS Landing Zone using Control Tower and AWS Organizations",
-    "Automated CI/CD pipelines with GitHub Actions",
-    "",
-    "Cloud Engineer | TechCorp Inc | Mar 2018 - Dec 2020",
-    "Managed AWS infrastructure: EC2, S3, RDS, CloudWatch, Route 53",
-    "Wrote Python and Bash automation scripts",
-    "Deployed Kubernetes clusters on EKS",
-    "Supported Linux servers and on-premises VMware",
-    "",
-    "EDUCATION",
-    "Bachelor of Science in Computer Science",
-    "University of Texas, Austin | 2017",
-    "",
-    "CERTIFICATIONS",
-    "AWS Certified Solutions Architect - Associate (SAA-C03)",
-    "AWS Certified Developer - Associate",
-])
+RESUME = "\n".join(
+    [
+        "John Smith",
+        "john.smith@example.com | +1-555-123-4567",
+        "linkedin.com/in/johnsmith | github.com/jsmith",
+        "Austin, TX",
+        "",
+        "EXPERIENCE",
+        "",
+        "Senior Cloud Engineer | Acme Cloud Solutions | Jan 2021 - Present",
+        "Led AWS migration using lift-and-shift and re-platform strategies",
+        "Used AWS MGN and AWS DMS for migrations",
+        "Built Terraform modules for EC2, S3, RDS, VPC, IAM",
+        "Implemented AWS Landing Zone using Control Tower and AWS Organizations",
+        "Automated CI/CD pipelines with GitHub Actions",
+        "",
+        "Cloud Engineer | TechCorp Inc | Mar 2018 - Dec 2020",
+        "Managed AWS infrastructure: EC2, S3, RDS, CloudWatch, Route 53",
+        "Wrote Python and Bash automation scripts",
+        "Deployed Kubernetes clusters on EKS",
+        "Supported Linux servers and on-premises VMware",
+        "",
+        "EDUCATION",
+        "Bachelor of Science in Computer Science",
+        "University of Texas, Austin | 2017",
+        "",
+        "CERTIFICATIONS",
+        "AWS Certified Solutions Architect - Associate (SAA-C03)",
+        "AWS Certified Developer - Associate",
+    ]
+)
 
 cfg = load_config()
 

@@ -1,25 +1,26 @@
 """
-jd_analyzer.py  –  Parse a Job Description into a structured JDCriteria object.
+jd_analyzer.py  -  Parse a Job Description into a structured JDCriteria object.
 
 Accepts plain text, PDF, or DOCX.
 Uses the LLM to extract criteria; falls back to keyword heuristics if LLM unavailable.
 """
+
 from __future__ import annotations
 
-import json
-import re
 import sys
 from pathlib import Path
 
-from config import Config, load_config
-from llm_client import call_llm_json, NoLLMKeyError
-from models import JDCriteria
 import heuristics
+from config import Config, load_config
+from llm_client import NoLLMKeyError, call_llm_json
+from models import JDCriteria
 
+_DOCUMENT_SUFFIXES = {".pdf", ".docx", ".doc", ".txt"}
 
 # --------------------------------------------------------------------------
 # Public API
 # --------------------------------------------------------------------------
+
 
 def analyze_jd(source: str | Path, cfg: Config | None = None) -> JDCriteria:
     """
@@ -27,12 +28,16 @@ def analyze_jd(source: str | Path, cfg: Config | None = None) -> JDCriteria:
     Returns a populated JDCriteria.
     Falls back to heuristic (pattern-based) parsing if no LLM key is set.
     """
+    return analyze_jd_text(extract_text(source), cfg)
+
+
+def analyze_jd_text(text: str, cfg: Config | None = None) -> JDCriteria:
+    """Like analyze_jd, but never reads a file. Use it for text typed into a web form."""
     cfg = cfg or load_config()
-    text = _extract_text(source)
     try:
         return _parse_with_llm(text, cfg)
     except NoLLMKeyError:
-        print("[heuristic mode] No LLM key – parsing JD with pattern matching.", file=sys.stderr)
+        print("[heuristic mode] No LLM key - parsing JD with pattern matching.", file=sys.stderr)
         return _parse_heuristic(text)
 
 
@@ -40,9 +45,39 @@ def analyze_jd(source: str | Path, cfg: Config | None = None) -> JDCriteria:
 # Text extraction
 # --------------------------------------------------------------------------
 
-def _extract_text(source: str | Path) -> str:
-    p = Path(source) if isinstance(source, str) else source
-    if p.exists():
+
+def resolve_source_path(source: str | Path) -> Path | None:
+    """Return the file `source` points at, or None when it is pasted text.
+
+    Pasted text is often longer than the OS file name limit, in which case
+    Path.exists() raises OSError instead of returning False. A single line that
+    looks like a document path but does not exist is an error, so that a typo is
+    never scored as if it were the document.
+    """
+    if isinstance(source, str) and ("\n" in source or len(source) > 1024):
+        return None
+    p = Path(source)
+    try:
+        if p.is_file():
+            return p
+    except (OSError, ValueError):
+        return None
+    if isinstance(source, Path) or p.suffix.lower() in _DOCUMENT_SUFFIXES:
+        raise FileNotFoundError(f"File not found: {source}")
+    return None
+
+
+def upload_path(directory: Path, filename: str) -> Path:
+    """Path for an uploaded file inside `directory`, ignoring any folders in the client's file name."""
+    name = filename.replace("\\", "/").rsplit("/", 1)[-1].replace("\0", "")
+    if name in ("", ".", ".."):
+        raise ValueError("Invalid file name")
+    return directory / name
+
+
+def extract_text(source: str | Path) -> str:
+    p = resolve_source_path(source)
+    if p is not None:
         suffix = p.suffix.lower()
         if suffix == ".pdf":
             return _read_pdf(p)
@@ -56,28 +91,28 @@ def _extract_text(source: str | Path) -> str:
 def _read_pdf(path: Path) -> str:
     try:
         import pdfplumber
+
         with pdfplumber.open(path) as pdf:
-            return "\n".join(
-                page.extract_text() or "" for page in pdf.pages
-            )
-    except ImportError:
-        raise ImportError("Run: pip install pdfplumber")
+            return "\n".join(page.extract_text() or "" for page in pdf.pages)
+    except ImportError as exc:
+        raise ImportError("Run: pip install pdfplumber") from exc
 
 
 def _read_docx(path: Path) -> str:
     try:
         from docx import Document
-        doc = Document(path)
+
+        doc = Document(str(path))
         return "\n".join(p.text for p in doc.paragraphs)
-    except ImportError:
-        raise ImportError("Run: pip install python-docx")
+    except ImportError as exc:
+        raise ImportError("Run: pip install python-docx") from exc
 
 
 # --------------------------------------------------------------------------
 # LLM extraction
 # --------------------------------------------------------------------------
 
-_SYSTEM = """You are an expert HR analyst. Extract structured hiring criteria from the 
+_SYSTEM = """You are an expert HR analyst. Extract structured hiring criteria from the
 given job description. Return ONLY a JSON object with these exact keys:
 {
   "title": "...",
@@ -126,8 +161,9 @@ def _parse_with_llm(text: str, cfg: Config) -> JDCriteria:
 # Heuristic fallback (no LLM)
 # --------------------------------------------------------------------------
 
+
 def _parse_heuristic(text: str) -> JDCriteria:
-    """Pattern-based JD extraction – no API key required."""
+    """Pattern-based JD extraction - no API key required."""
     req_section, pref_section = heuristics.split_jd_sections(text)
 
     all_skills = heuristics.extract_skills(text)

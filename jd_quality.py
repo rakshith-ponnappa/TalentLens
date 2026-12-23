@@ -1,45 +1,47 @@
 """
-jd_quality.py  –  Job Description Quality Analyzer.
+jd_quality.py  -  Job Description Quality Analyzer.
 
 Evaluates the JD itself before using it to screen candidates.
 Helps recruiters write better JDs and flags problematic postings.
 
-Dimensions scored (each 0–100):
-  1. Clarity        – Are requirements specific and unambiguous?
-  2. Completeness   – Does it cover skills, experience, education, comp?
-  3. Realism        – Are expectations achievable (not a "unicorn" JD)?
-  4. Inclusivity    – Free of biased/exclusionary language?
-  5. Attractiveness – Does it sell the role (benefits, growth, culture)?
+Dimensions scored (each 0-100):
+  1. Clarity        - Are requirements specific and unambiguous?
+  2. Completeness   - Does it cover skills, experience, education, comp?
+  3. Realism        - Are expectations achievable (not a "unicorn" JD)?
+  4. Inclusivity    - Free of biased/exclusionary language?
+  5. Attractiveness - Does it sell the role (benefits, growth, culture)?
 
 Overall JD Quality Score = weighted average → A+ to F grade.
 """
+
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
-from models import JDCriteria
+from dataclasses import dataclass
 
+from models import JDCriteria
 
 # ---------------------------------------------------------------------------
 # Data classes
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class QualityDimension:
     name: str
-    score: float          # 0–100
-    weight: float         # 0–1 (weights sum to 1.0)
-    issues: list[str]     # Problems found
+    score: float  # 0-100
+    weight: float  # 0-1 (weights sum to 1.0)
+    issues: list[str]  # Problems found
     suggestions: list[str]  # How to improve
 
 
 @dataclass
 class JDQualityReport:
-    overall_score: float   # 0–100
-    grade: str             # A+ through F
+    overall_score: float  # 0-100
+    grade: str  # A+ through F
     dimensions: list[QualityDimension]
-    red_flags: list[str]   # Serious problems
-    strengths: list[str]   # What's done well
+    red_flags: list[str]  # Serious problems
+    strengths: list[str]  # What's done well
     summary: str
     word_count: int
     estimated_read_time_min: float
@@ -134,6 +136,7 @@ _CULTURE_PATTERNS = [
 # Public API
 # ---------------------------------------------------------------------------
 
+
 def analyze_jd_quality(jd: JDCriteria) -> JDQualityReport:
     """Analyze a parsed JD for quality across all dimensions."""
     text = jd.raw_text
@@ -186,6 +189,7 @@ def analyze_jd_quality(jd: JDCriteria) -> JDQualityReport:
 # Dimension scorers
 # ---------------------------------------------------------------------------
 
+
 def _score_clarity(jd: JDCriteria, text: str, word_count: int) -> QualityDimension:
     """Are requirements specific and unambiguous?"""
     score = 100.0
@@ -195,8 +199,8 @@ def _score_clarity(jd: JDCriteria, text: str, word_count: int) -> QualityDimensi
     # Check for vague requirements
     vague_found = []
     for pattern in _VAGUE_REQUIREMENTS:
-        if re.search(pattern, text, re.IGNORECASE):
-            vague_found.append(re.search(pattern, text, re.IGNORECASE).group())
+        if match := re.search(pattern, text, re.IGNORECASE):
+            vague_found.append(match.group())
 
     if vague_found:
         deduction = min(30, len(vague_found) * 8)
@@ -229,8 +233,11 @@ def _score_clarity(jd: JDCriteria, text: str, word_count: int) -> QualityDimensi
         issues.append("No clear seniority level specified")
 
     return QualityDimension(
-        name="Clarity", score=max(0, score), weight=_WEIGHTS["Clarity"],
-        issues=issues, suggestions=suggestions,
+        name="Clarity",
+        score=max(0, score),
+        weight=_WEIGHTS["Clarity"],
+        issues=issues,
+        suggestions=suggestions,
     )
 
 
@@ -267,17 +274,27 @@ def _score_completeness(jd: JDCriteria, text: str) -> QualityDimension:
         suggestions.append("Including salary range increases application quality by 30%+")
 
     # Responsibilities vs requirements
-    has_responsibilities = any(kw in text for kw in [
-        "responsibilit", "you will", "your role", "what you'll do", "duties",
-    ])
+    has_responsibilities = any(
+        kw in text
+        for kw in [
+            "responsibilit",
+            "you will",
+            "your role",
+            "what you'll do",
+            "duties",
+        ]
+    )
     if has_responsibilities:
         score += 5
     else:
         suggestions.append("Add a 'Responsibilities' section")
 
     return QualityDimension(
-        name="Completeness", score=min(100, score), weight=_WEIGHTS["Completeness"],
-        issues=issues, suggestions=suggestions,
+        name="Completeness",
+        score=min(100, score),
+        weight=_WEIGHTS["Completeness"],
+        issues=issues,
+        suggestions=suggestions,
     )
 
 
@@ -323,16 +340,21 @@ def _score_realism(jd: JDCriteria, text: str) -> QualityDimension:
         suggestions.append("Senior/lead roles should specify deeper technical requirements")
 
     # Contradictory signals: entry-level + expert certifications
-    expert_certs = [c for c in jd.certifications_required if any(
-        kw in c.lower() for kw in ["professional", "expert", "architect", "specialty"]
-    )]
+    expert_certs = [
+        c
+        for c in jd.certifications_required
+        if any(kw in c.lower() for kw in ["professional", "expert", "architect", "specialty"])
+    ]
     if jd.role_level.lower() in ("junior", "entry") and expert_certs:
         score -= 15
         issues.append(f"Entry role requiring expert certifications: {', '.join(expert_certs)}")
 
     return QualityDimension(
-        name="Realism", score=max(0, score), weight=_WEIGHTS["Realism"],
-        issues=issues, suggestions=suggestions,
+        name="Realism",
+        score=max(0, score),
+        weight=_WEIGHTS["Realism"],
+        issues=issues,
+        suggestions=suggestions,
     )
 
 
@@ -343,10 +365,9 @@ def _score_inclusivity(text: str, text_lower: str) -> QualityDimension:
     suggestions = []
 
     for pattern, suggestion in _BIASED_TERMS:
-        if re.search(pattern, text_lower):
-            match = re.search(pattern, text_lower).group()
+        if match := re.search(pattern, text_lower):
             score -= 15
-            issues.append(f"Potentially biased: '{match}'")
+            issues.append(f"Potentially biased: '{match.group()}'")
             suggestions.append(suggestion)
 
     # Positive signals (add points back)
@@ -362,15 +383,18 @@ def _score_inclusivity(text: str, text_lower: str) -> QualityDimension:
             score = min(100, score + 5)
 
     return QualityDimension(
-        name="Inclusivity", score=max(0, score), weight=_WEIGHTS["Inclusivity"],
-        issues=issues, suggestions=suggestions,
+        name="Inclusivity",
+        score=max(0, score),
+        weight=_WEIGHTS["Inclusivity"],
+        issues=issues,
+        suggestions=suggestions,
     )
 
 
 def _score_attractiveness(jd: JDCriteria, text: str) -> QualityDimension:
     """Does it sell the role?"""
     score = 30.0  # Start low — must earn points
-    issues = []
+    issues: list[str] = []
     suggestions = []
 
     # Compensation transparency
@@ -399,10 +423,17 @@ def _score_attractiveness(jd: JDCriteria, text: str) -> QualityDimension:
         suggestions.append("Add benefits/culture details (remote policy, PTO, insurance)")
 
     # Company description
-    has_company = any(kw in text for kw in [
-        "about us", "who we are", "our mission", "our company",
-        "about the company", "what we do",
-    ])
+    has_company = any(
+        kw in text
+        for kw in [
+            "about us",
+            "who we are",
+            "our mission",
+            "our company",
+            "about the company",
+            "what we do",
+        ]
+    )
     if has_company:
         score += 10
     else:
@@ -414,8 +445,11 @@ def _score_attractiveness(jd: JDCriteria, text: str) -> QualityDimension:
         issues.append("JD reads as a requirements list — doesn't sell the opportunity")
 
     return QualityDimension(
-        name="Attractiveness", score=min(100, score), weight=_WEIGHTS["Attractiveness"],
-        issues=issues, suggestions=suggestions,
+        name="Attractiveness",
+        score=min(100, score),
+        weight=_WEIGHTS["Attractiveness"],
+        issues=issues,
+        suggestions=suggestions,
     )
 
 
@@ -423,13 +457,20 @@ def _score_attractiveness(jd: JDCriteria, text: str) -> QualityDimension:
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _grade(score: float) -> str:
-    if score >= 90: return "A+"
-    if score >= 80: return "A"
-    if score >= 70: return "B+"
-    if score >= 60: return "B"
-    if score >= 50: return "C"
-    if score >= 40: return "D"
+    if score >= 90:
+        return "A+"
+    if score >= 80:
+        return "A"
+    if score >= 70:
+        return "B+"
+    if score >= 60:
+        return "B"
+    if score >= 50:
+        return "C"
+    if score >= 40:
+        return "D"
     return "F"
 
 

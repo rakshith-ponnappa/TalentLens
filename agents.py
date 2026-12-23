@@ -1,54 +1,54 @@
 """
-agents.py  –  Multi-Agent Candidate Evaluation System.
+agents.py  -  Multi-Agent Candidate Evaluation System.
 
 Eleven specialised agent personas evaluate each candidate from their unique
 perspective, then collaborate to produce a consensus assessment.
 
 Agent Personas:
   Software & Architecture:
-    1. Application Architect      –  technical depth, system design, scalability
-    2. Product Owner              –  delivery, domain fit, stakeholder skills
-    3. Security Architect         –  security posture, compliance, risk awareness
-    4. QA Architect               –  quality practices, testing, reliability
-    5. SRE Engineer               –  ops expertise, observability, incident handling
+    1. Application Architect      -  technical depth, system design, scalability
+    2. Product Owner              -  delivery, domain fit, stakeholder skills
+    3. Security Architect         -  security posture, compliance, risk awareness
+    4. QA Architect               -  quality practices, testing, reliability
+    5. SRE Engineer               -  ops expertise, observability, incident handling
   Cloud & AWS:
-    6. Cloud Solutions Architect   –  AWS architecture, services breadth, design patterns
-    7. AWS Migration Engineer      –  migration strategy, 6Rs, AWS migration tools
-    8. Cloud Operations Engineer   –  day-2 ops, cost optimization, monitoring
-    9. AWS Platform Engineer       –  IaC, CI/CD, container orchestration, security
+    6. Cloud Solutions Architect   -  AWS architecture, services breadth, design patterns
+    7. AWS Migration Engineer      -  migration strategy, 6Rs, AWS migration tools
+    8. Cloud Operations Engineer   -  day-2 ops, cost optimization, monitoring
+    9. AWS Platform Engineer       -  IaC, CI/CD, container orchestration, security
   People & Hiring:
-   10. HR Manager                 –  culture fit, career progression, retention risk
-   11. Recruiting Engineer        –  role alignment, market fit, talent assessment
+   10. HR Manager                 -  culture fit, career progression, retention risk
+   11. Recruiting Engineer        -  role alignment, market fit, talent assessment
 
 Each agent produces a structured evaluation (score + rationale).  A moderator
 synthesises all perspectives into a final consensus.
 """
+
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
+from typing import Any, ClassVar
 
 from models import CandidateProfile, CandidateScore, JDCriteria, VerificationResults
-
 
 # ---------------------------------------------------------------------------
 # Data classes
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class AgentEvaluation:
     agent_name: str
     persona: str
-    score: float                    # 0-100
+    score: float  # 0-100
     grade: str
     strengths: list[str]
     concerns: list[str]
-    recommendation: str             # "Strong Hire" / "Hire" / "Lean Hire" / "No Hire"
+    recommendation: str  # "Strong Hire" / "Hire" / "Lean Hire" / "No Hire"
     rationale: str
-    key_questions: list[str]        # interview questions from this agent's POV
+    key_questions: list[str]  # interview questions from this agent's POV
     skill_gaps: list[str]
-    weight: float                   # how much this agent's score weighs in consensus
+    weight: float  # how much this agent's score weighs in consensus
 
 
 @dataclass
@@ -63,7 +63,7 @@ class ConsensusResult:
     consensus_score: float
     consensus_grade: str
     consensus_recommendation: str
-    confidence: float               # 0-1 agent agreement level
+    confidence: float  # 0-1 agent agreement level
     evaluations: list[AgentEvaluation]
     discussion: list[AgentDiscussion]
     summary: str
@@ -76,122 +76,407 @@ class ConsensusResult:
 # ---------------------------------------------------------------------------
 
 _SECURITY_SKILLS = {
-    "devsecops", "hashicorp vault", "zero trust", "siem", "owasp",
-    "nist", "pci dss", "soc 2", "aws iam", "iam", "azure ad",
-    "microsoft sentinel", "azure firewall", "scp", "landing zone",
-    "aws control tower", "encryption", "ssl", "tls", "kms",
-    "secrets manager", "security", "compliance", "penetration testing",
-    "vulnerability", "waf", "firewall", "rbac", "mfa", "oauth",
+    "devsecops",
+    "hashicorp vault",
+    "zero trust",
+    "siem",
+    "owasp",
+    "nist",
+    "pci dss",
+    "soc 2",
+    "aws iam",
+    "iam",
+    "azure ad",
+    "microsoft sentinel",
+    "azure firewall",
+    "scp",
+    "landing zone",
+    "aws control tower",
+    "encryption",
+    "ssl",
+    "tls",
+    "kms",
+    "secrets manager",
+    "security",
+    "compliance",
+    "penetration testing",
+    "vulnerability",
+    "waf",
+    "firewall",
+    "rbac",
+    "mfa",
+    "oauth",
 }
 
 _QA_SKILLS = {
-    "testing", "qa", "quality assurance", "selenium", "jest",
-    "pytest", "unittest", "cypress", "postman", "test automation",
-    "load testing", "performance testing", "jmeter", "gatling",
-    "sonarqube", "code review", "bdd", "tdd", "regression testing",
-    "integration testing", "chaos engineering", "reliability",
-    "grafana", "datadog", "prometheus", "new relic",
+    "testing",
+    "qa",
+    "quality assurance",
+    "selenium",
+    "jest",
+    "pytest",
+    "unittest",
+    "cypress",
+    "postman",
+    "test automation",
+    "load testing",
+    "performance testing",
+    "jmeter",
+    "gatling",
+    "sonarqube",
+    "code review",
+    "bdd",
+    "tdd",
+    "regression testing",
+    "integration testing",
+    "chaos engineering",
+    "reliability",
+    "grafana",
+    "datadog",
+    "prometheus",
+    "new relic",
 }
 
 _SRE_SKILLS = {
-    "sre", "site reliability", "kubernetes", "k8s", "docker",
-    "helm", "prometheus", "grafana", "datadog", "opentelemetry",
-    "pagerduty", "incident", "on-call", "sla", "slo", "sli",
-    "observability", "monitoring", "alerting", "chaos engineering",
-    "linux", "bash", "python", "golang", "terraform", "ansible",
-    "ci/cd", "jenkins", "argocd", "fluxcd", "istio", "service mesh",
-    "load balancing", "nginx", "dns", "networking", "cloudwatch",
-    "log analytics", "splunk", "eks", "aks", "gke", "openshift",
-    "podman", "rancher", "automation",
+    "sre",
+    "site reliability",
+    "kubernetes",
+    "k8s",
+    "docker",
+    "helm",
+    "prometheus",
+    "grafana",
+    "datadog",
+    "opentelemetry",
+    "pagerduty",
+    "incident",
+    "on-call",
+    "sla",
+    "slo",
+    "sli",
+    "observability",
+    "monitoring",
+    "alerting",
+    "chaos engineering",
+    "linux",
+    "bash",
+    "python",
+    "golang",
+    "terraform",
+    "ansible",
+    "ci/cd",
+    "jenkins",
+    "argocd",
+    "fluxcd",
+    "istio",
+    "service mesh",
+    "load balancing",
+    "nginx",
+    "dns",
+    "networking",
+    "cloudwatch",
+    "log analytics",
+    "splunk",
+    "eks",
+    "aks",
+    "gke",
+    "openshift",
+    "podman",
+    "rancher",
+    "automation",
 }
 
 _ARCHITECTURE_SKILLS = {
-    "microservices", "system design", "architecture", "cloud native",
-    "aws", "azure", "gcp", "kubernetes", "terraform", "infrastructure as code",
-    "rest api", "graphql", "event-driven", "serverless", "lambda",
-    "api gateway", "message queue", "kafka", "rabbitmq", "redis",
-    "elasticsearch", "postgresql", "mongodb", "dynamodb", "cosmos db",
-    "aurora", "cloudformation", "bicep", "arm templates", "pulumi",
-    "design patterns", "scalability", "high availability", "disaster recovery",
-    "multi-cloud", "hybrid cloud", "well-architected framework",
-    "cloud adoption framework", "platform engineering",
+    "microservices",
+    "system design",
+    "architecture",
+    "cloud native",
+    "aws",
+    "azure",
+    "gcp",
+    "kubernetes",
+    "terraform",
+    "infrastructure as code",
+    "rest api",
+    "graphql",
+    "event-driven",
+    "serverless",
+    "lambda",
+    "api gateway",
+    "message queue",
+    "kafka",
+    "rabbitmq",
+    "redis",
+    "elasticsearch",
+    "postgresql",
+    "mongodb",
+    "dynamodb",
+    "cosmos db",
+    "aurora",
+    "cloudformation",
+    "bicep",
+    "arm templates",
+    "pulumi",
+    "design patterns",
+    "scalability",
+    "high availability",
+    "disaster recovery",
+    "multi-cloud",
+    "hybrid cloud",
+    "well-architected framework",
+    "cloud adoption framework",
+    "platform engineering",
 }
 
 _PRODUCT_SKILLS = {
-    "agile", "scrum", "kanban", "jira", "confluence", "stakeholder",
-    "product management", "roadmap", "sprint", "backlog", "user story",
-    "acceptance criteria", "business analysis", "requirements",
-    "domain knowledge", "communication", "leadership", "mentoring",
-    "cross-functional", "documentation", "presentation", "itil",
-    "servicenow", "budget", "vendor management", "project management",
+    "agile",
+    "scrum",
+    "kanban",
+    "jira",
+    "confluence",
+    "stakeholder",
+    "product management",
+    "roadmap",
+    "sprint",
+    "backlog",
+    "user story",
+    "acceptance criteria",
+    "business analysis",
+    "requirements",
+    "domain knowledge",
+    "communication",
+    "leadership",
+    "mentoring",
+    "cross-functional",
+    "documentation",
+    "presentation",
+    "itil",
+    "servicenow",
+    "budget",
+    "vendor management",
+    "project management",
 }
 
 _HR_SKILLS = {
-    "communication", "leadership", "mentoring", "coaching", "team management",
-    "conflict resolution", "performance management", "talent development",
-    "succession planning", "employee engagement", "retention", "onboarding",
-    "diversity", "inclusion", "cultural fit", "collaboration",
-    "career development", "professional growth", "references",
-    "stakeholder management", "cross-functional", "emotional intelligence",
-    "organizational development", "change management", "workforce planning",
-    "compensation", "benefits", "hr policy", "labour law",
+    "communication",
+    "leadership",
+    "mentoring",
+    "coaching",
+    "team management",
+    "conflict resolution",
+    "performance management",
+    "talent development",
+    "succession planning",
+    "employee engagement",
+    "retention",
+    "onboarding",
+    "diversity",
+    "inclusion",
+    "cultural fit",
+    "collaboration",
+    "career development",
+    "professional growth",
+    "references",
+    "stakeholder management",
+    "cross-functional",
+    "emotional intelligence",
+    "organizational development",
+    "change management",
+    "workforce planning",
+    "compensation",
+    "benefits",
+    "hr policy",
+    "labour law",
 }
 
 _RECRUITING_SKILLS = {
-    "sourcing", "talent acquisition", "ats", "applicant tracking",
-    "boolean search", "recruiter", "headhunting", "employer branding",
-    "candidate experience", "job posting", "job board", "interview",
-    "screening", "assessment", "offer negotiation", "market mapping",
-    "pipeline", "passive candidates", "networking", "referrals",
-    "linkedin recruiter", "indeed", "glassdoor", "salary benchmarking",
-    "competency framework", "job architecture", "role alignment",
-    "hiring manager", "talent pipeline", "demand planning",
+    "sourcing",
+    "talent acquisition",
+    "ats",
+    "applicant tracking",
+    "boolean search",
+    "recruiter",
+    "headhunting",
+    "employer branding",
+    "candidate experience",
+    "job posting",
+    "job board",
+    "interview",
+    "screening",
+    "assessment",
+    "offer negotiation",
+    "market mapping",
+    "pipeline",
+    "passive candidates",
+    "networking",
+    "referrals",
+    "linkedin recruiter",
+    "indeed",
+    "glassdoor",
+    "salary benchmarking",
+    "competency framework",
+    "job architecture",
+    "role alignment",
+    "hiring manager",
+    "talent pipeline",
+    "demand planning",
 }
 
 _AWS_CLOUD_SKILLS = {
-    "aws", "ec2", "s3", "rds", "lambda", "cloudformation", "eks", "ecs",
-    "vpc", "iam", "cloudwatch", "route 53", "direct connect", "transit gateway",
-    "aws organizations", "aws control tower", "landing zone", "scp",
-    "well-architected framework", "cloud adoption framework", "multi-account",
-    "cost explorer", "trusted advisor", "aws config", "guardduty", "security hub",
-    "cloud native", "serverless", "api gateway", "step functions",
-    "dynamodb", "aurora", "elasticache", "cloudfront", "waf",
-    "sns", "sqs", "kinesis", "eventbridge", "secrets manager",
-    "kms", "certificate manager", "systems manager", "aws ssm",
+    "aws",
+    "ec2",
+    "s3",
+    "rds",
+    "lambda",
+    "cloudformation",
+    "eks",
+    "ecs",
+    "vpc",
+    "iam",
+    "cloudwatch",
+    "route 53",
+    "direct connect",
+    "transit gateway",
+    "aws organizations",
+    "aws control tower",
+    "landing zone",
+    "scp",
+    "well-architected framework",
+    "cloud adoption framework",
+    "multi-account",
+    "cost explorer",
+    "trusted advisor",
+    "aws config",
+    "guardduty",
+    "security hub",
+    "cloud native",
+    "serverless",
+    "api gateway",
+    "step functions",
+    "dynamodb",
+    "aurora",
+    "elasticache",
+    "cloudfront",
+    "waf",
+    "sns",
+    "sqs",
+    "kinesis",
+    "eventbridge",
+    "secrets manager",
+    "kms",
+    "certificate manager",
+    "systems manager",
+    "aws ssm",
 }
 
 _AWS_MIGRATION_SKILLS = {
-    "aws migration hub", "aws dms", "aws mgn", "aws sct", "aws map",
-    "application discovery service", "6rs", "lift and shift", "re-platform",
-    "re-architecture", "tco analysis", "cloud adoption framework",
-    "database migration", "server migration", "vmware", "on-premises",
-    "hybrid cloud", "direct connect", "transit gateway", "migration",
-    "cutover", "testing", "rollback", "data sync", "cloudendure",
-    "aws snowball", "aws datasync", "rehost", "refactor",
-    "migration readiness", "wave planning", "dependency mapping",
+    "aws migration hub",
+    "aws dms",
+    "aws mgn",
+    "aws sct",
+    "aws map",
+    "application discovery service",
+    "6rs",
+    "lift and shift",
+    "re-platform",
+    "re-architecture",
+    "tco analysis",
+    "cloud adoption framework",
+    "database migration",
+    "server migration",
+    "vmware",
+    "on-premises",
+    "hybrid cloud",
+    "direct connect",
+    "transit gateway",
+    "migration",
+    "cutover",
+    "testing",
+    "rollback",
+    "data sync",
+    "cloudendure",
+    "aws snowball",
+    "aws datasync",
+    "rehost",
+    "refactor",
+    "migration readiness",
+    "wave planning",
+    "dependency mapping",
 }
 
 _CLOUD_OPS_SKILLS = {
-    "cloudwatch", "cloudtrail", "aws config", "systems manager", "ssm",
-    "patch manager", "automation", "cost optimization", "budgets",
-    "trusted advisor", "compute optimizer", "incident management",
-    "change management", "itil", "runbook", "on-call", "monitoring",
-    "alerting", "log analytics", "cloudwatch logs", "eventbridge",
-    "auto scaling", "elasticity", "backup", "disaster recovery",
-    "business continuity", "rto", "rpo", "high availability",
-    "service catalog", "tagging", "compliance", "governance",
+    "cloudwatch",
+    "cloudtrail",
+    "aws config",
+    "systems manager",
+    "ssm",
+    "patch manager",
+    "automation",
+    "cost optimization",
+    "budgets",
+    "trusted advisor",
+    "compute optimizer",
+    "incident management",
+    "change management",
+    "itil",
+    "runbook",
+    "on-call",
+    "monitoring",
+    "alerting",
+    "log analytics",
+    "cloudwatch logs",
+    "eventbridge",
+    "auto scaling",
+    "elasticity",
+    "backup",
+    "disaster recovery",
+    "business continuity",
+    "rto",
+    "rpo",
+    "high availability",
+    "service catalog",
+    "tagging",
+    "compliance",
+    "governance",
 }
 
 _AWS_PLATFORM_SKILLS = {
-    "aws", "terraform", "cloudformation", "cdk", "landing zone",
-    "control tower", "organizations", "sso", "identity center",
-    "config rules", "service catalog", "account factory",
-    "networking", "vpc", "transit gateway", "route 53", "direct connect",
-    "security hub", "guardduty", "inspector", "macie",
-    "kms", "secrets manager", "certificate manager",
-    "eks", "ecs", "ecr", "fargate", "lambda",
-    "ci/cd", "codepipeline", "codebuild", "codecommit",
-    "infrastructure as code", "iac", "well-architected framework",
+    "aws",
+    "terraform",
+    "cloudformation",
+    "cdk",
+    "landing zone",
+    "control tower",
+    "organizations",
+    "sso",
+    "identity center",
+    "config rules",
+    "service catalog",
+    "account factory",
+    "networking",
+    "vpc",
+    "transit gateway",
+    "route 53",
+    "direct connect",
+    "security hub",
+    "guardduty",
+    "inspector",
+    "macie",
+    "kms",
+    "secrets manager",
+    "certificate manager",
+    "eks",
+    "ecs",
+    "ecr",
+    "fargate",
+    "lambda",
+    "ci/cd",
+    "codepipeline",
+    "codebuild",
+    "codecommit",
+    "infrastructure as code",
+    "iac",
+    "well-architected framework",
 }
 
 
@@ -199,18 +484,19 @@ _AWS_PLATFORM_SKILLS = {
 # Individual Agent Evaluators
 # ---------------------------------------------------------------------------
 
+
 class _BaseAgent:
     name: str = ""
     persona: str = ""
-    focus_skills: set[str] = set()
-    weight: float = 0.2   # default equal weight
+    focus_skills: ClassVar[set[str]] = set()
+    weight: float = 0.2  # default equal weight
 
     def evaluate(
         self,
         candidate: CandidateProfile,
         jd: JDCriteria,
         score: CandidateScore,
-        verification: Optional[VerificationResults] = None,
+        verification: VerificationResults | None = None,
     ) -> AgentEvaluation:
         strengths = []
         concerns = []
@@ -244,8 +530,15 @@ class _BaseAgent:
 
         # --- Build strengths / concerns ---
         strengths, concerns, skill_gaps, questions = self._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, agent_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            agent_score,
         )
 
         # Adjust score based on concerns
@@ -271,9 +564,9 @@ class _BaseAgent:
             weight=self.weight,
         )
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         """Override in subclass for persona-specific logic."""
         strengths = []
         concerns = []
@@ -281,13 +574,19 @@ class _BaseAgent:
         questions = []
 
         if focus_found:
-            strengths.append(f"Has {len(focus_found)} relevant {self.persona.lower()} skills: {', '.join(sorted(focus_found)[:5])}")
+            strengths.append(
+                f"Has {len(focus_found)} relevant {self.persona.lower()} skills: {', '.join(sorted(focus_found)[:5])}"
+            )
         if domain_missing:
-            concerns.append(f"Missing {len(domain_missing)} required domain skill(s): {', '.join(sorted(domain_missing)[:3])}")
+            concerns.append(
+                f"Missing {len(domain_missing)} required domain skill(s): {', '.join(sorted(domain_missing)[:3])}"
+            )
             for sk in sorted(domain_missing)[:2]:
                 questions.append(f"How would you approach {sk} in this role?")
         if focus_missing and len(focus_missing) > len(focus_found):
-            concerns.append(f"Limited depth in {self.persona.lower()} domain ({len(focus_found)}/{len(focus_found)+len(focus_missing)} skills)")
+            concerns.append(
+                f"Limited depth in {self.persona.lower()} domain ({len(focus_found)}/{len(focus_found) + len(focus_missing)} skills)"
+            )
 
         return strengths, concerns, skill_gaps, questions
 
@@ -306,12 +605,19 @@ class ApplicationArchitectAgent(_BaseAgent):
     focus_skills = _ARCHITECTURE_SKILLS
     weight = 0.08
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
 
         resume_lower = candidate.raw_text.lower()
@@ -341,7 +647,9 @@ class ApplicationArchitectAgent(_BaseAgent):
             strengths.append("Awareness of scalability / HA / DR patterns")
 
         if candidate.total_experience_years < jd.min_experience_years * 0.7:
-            concerns.append(f"Experience ({candidate.total_experience_years:.1f} yrs) below threshold for architecture role")
+            concerns.append(
+                f"Experience ({candidate.total_experience_years:.1f} yrs) below threshold for architecture role"
+            )
 
         questions.append("How would you design the system architecture for this role's primary use case?")
 
@@ -354,12 +662,19 @@ class ProductOwnerAgent(_BaseAgent):
     focus_skills = _PRODUCT_SKILLS
     weight = 0.06
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
 
         resume_lower = candidate.raw_text.lower()
@@ -399,20 +714,39 @@ class SecurityArchitectAgent(_BaseAgent):
     focus_skills = _SECURITY_SKILLS
     weight = 0.10
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
 
         resume_lower = candidate.raw_text.lower()
 
         # Security depth
-        sec_terms = ["security", "compliance", "encryption", "authentication",
-                     "authoriz", "vulnerab", "penetration", "firewall",
-                     "zero trust", "rbac", "iam", "devsecops", "siem"]
+        sec_terms = [
+            "security",
+            "compliance",
+            "encryption",
+            "authentication",
+            "authoriz",
+            "vulnerab",
+            "penetration",
+            "firewall",
+            "zero trust",
+            "rbac",
+            "iam",
+            "devsecops",
+            "siem",
+        ]
         sec_count = sum(1 for t in sec_terms if t in resume_lower)
 
         if sec_count >= 5:
@@ -439,7 +773,9 @@ class SecurityArchitectAgent(_BaseAgent):
 
         # Verification trust check
         if verification and verification.overall_trust_score < 0.5:
-            concerns.append(f"Verification trust score is low ({verification.overall_trust_score:.0%}) — potential integrity risk")
+            concerns.append(
+                f"Verification trust score is low ({verification.overall_trust_score:.0%}) — potential integrity risk"
+            )
 
         return strengths, concerns, skill_gaps, questions
 
@@ -450,20 +786,41 @@ class QAArchitectAgent(_BaseAgent):
     focus_skills = _QA_SKILLS
     weight = 0.06
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
 
         resume_lower = candidate.raw_text.lower()
 
-        qa_terms = ["test", "testing", "qa", "quality", "automation",
-                     "selenium", "cypress", "jest", "pytest", "unittest",
-                     "bdd", "tdd", "regression", "integration test",
-                     "load test", "performance test"]
+        qa_terms = [
+            "test",
+            "testing",
+            "qa",
+            "quality",
+            "automation",
+            "selenium",
+            "cypress",
+            "jest",
+            "pytest",
+            "unittest",
+            "bdd",
+            "tdd",
+            "regression",
+            "integration test",
+            "load test",
+            "performance test",
+        ]
         qa_count = sum(1 for t in qa_terms if t in resume_lower)
 
         if qa_count >= 5:
@@ -488,7 +845,7 @@ class QAArchitectAgent(_BaseAgent):
 
         if any(t in resume_lower for t in ["chaos", "resilience", "fault injection"]):
             strengths.append("Chaos/resilience engineering experience")
-            
+
         questions.append("Walk me through your approach to testing a new feature end-to-end.")
 
         return strengths, concerns, skill_gaps, questions
@@ -500,20 +857,40 @@ class SREEngineerAgent(_BaseAgent):
     focus_skills = _SRE_SKILLS
     weight = 0.08
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
 
         resume_lower = candidate.raw_text.lower()
 
         # Ops depth
-        ops_terms = ["kubernetes", "k8s", "docker", "container", "helm",
-                     "linux", "bash", "shell", "ansible", "terraform",
-                     "ci/cd", "jenkins", "argocd", "deployment"]
+        ops_terms = [
+            "kubernetes",
+            "k8s",
+            "docker",
+            "container",
+            "helm",
+            "linux",
+            "bash",
+            "shell",
+            "ansible",
+            "terraform",
+            "ci/cd",
+            "jenkins",
+            "argocd",
+            "deployment",
+        ]
         ops_count = sum(1 for t in ops_terms if t in resume_lower)
 
         if ops_count >= 6:
@@ -525,8 +902,16 @@ class SREEngineerAgent(_BaseAgent):
             skill_gaps.append("ops/SRE tooling")
 
         # Observability
-        obs_tools = ["prometheus", "grafana", "datadog", "cloudwatch",
-                      "new relic", "splunk", "opentelemetry", "dynatrace"]
+        obs_tools = [
+            "prometheus",
+            "grafana",
+            "datadog",
+            "cloudwatch",
+            "new relic",
+            "splunk",
+            "opentelemetry",
+            "dynatrace",
+        ]
         obs_found = [t for t in obs_tools if t in resume_lower]
         if obs_found:
             strengths.append(f"Observability stack: {', '.join(obs_found)}")
@@ -544,7 +929,7 @@ class SREEngineerAgent(_BaseAgent):
             questions.append("Describe your experience with production incidents and on-call rotations.")
 
         # Automation
-        auto_langs = [l for l in ["python", "golang", "bash", "powershell"] if l in resume_lower]
+        auto_langs = [lang for lang in ["python", "golang", "bash", "powershell"] if lang in resume_lower]
         if auto_langs:
             strengths.append(f"Automation scripting: {', '.join(auto_langs)}")
         else:
@@ -561,12 +946,19 @@ class HRManagerAgent(_BaseAgent):
     focus_skills = _HR_SKILLS
     weight = 0.10
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
 
         resume_lower = candidate.raw_text.lower()
@@ -576,8 +968,11 @@ class HRManagerAgent(_BaseAgent):
         if exp_count >= 3:
             # Check for upward mobility (title changes)
             titles = [e.title.lower() for e in candidate.experience if e.title]
-            senior_titles = [t for t in titles if any(k in t for k in
-                            ["senior", "lead", "principal", "manager", "director", "head", "vp", "chief"])]
+            senior_titles = [
+                t
+                for t in titles
+                if any(k in t for k in ["senior", "lead", "principal", "manager", "director", "head", "vp", "chief"])
+            ]
             if senior_titles:
                 strengths.append(f"Career progression evident — {len(senior_titles)} senior-level role(s)")
             elif exp_count >= 4:
@@ -590,15 +985,23 @@ class HRManagerAgent(_BaseAgent):
 
         # Job-hopping risk
         if exp_count >= 3:
-            short_stints = sum(1 for e in candidate.experience
-                              if e.duration_months > 0 and e.duration_months < 12)
+            short_stints = sum(1 for e in candidate.experience if e.duration_months > 0 and e.duration_months < 12)
             if short_stints >= 2:
                 concerns.append(f"Retention risk — {short_stints} roles under 12 months")
                 questions.append("I notice a few shorter tenures. What drove those transitions?")
 
         # Soft skills signals
-        soft_terms = ["team", "collaborat", "communicat", "mentor", "coach",
-                      "stakeholder", "present", "cross-functional", "leadership"]
+        soft_terms = [
+            "team",
+            "collaborat",
+            "communicat",
+            "mentor",
+            "coach",
+            "stakeholder",
+            "present",
+            "cross-functional",
+            "leadership",
+        ]
         soft_count = sum(1 for t in soft_terms if t in resume_lower)
         if soft_count >= 4:
             strengths.append(f"Strong interpersonal / soft-skill signals ({soft_count} indicators)")
@@ -622,7 +1025,9 @@ class HRManagerAgent(_BaseAgent):
             if verification.overall_trust_score >= 0.7:
                 strengths.append(f"High background verification trust ({verification.overall_trust_score:.0%})")
             elif verification.overall_trust_score < 0.4:
-                concerns.append(f"Low verification trust ({verification.overall_trust_score:.0%}) — reference checks recommended")
+                concerns.append(
+                    f"Low verification trust ({verification.overall_trust_score:.0%}) — reference checks recommended"
+                )
                 questions.append("Can you provide professional references from your last two employers?")
 
         # Culture fit questions
@@ -637,15 +1042,20 @@ class RecruitingEngineerAgent(_BaseAgent):
     focus_skills = _RECRUITING_SKILLS
     weight = 0.08
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
-
-        resume_lower = candidate.raw_text.lower()
 
         # Role-candidate alignment
         jd_title_words = set(jd.title.lower().split()) - {"the", "a", "an", "and", "or", "of", "for", "in", "at"}
@@ -664,11 +1074,17 @@ class RecruitingEngineerAgent(_BaseAgent):
         exp_yrs = candidate.total_experience_years
         if jd.min_experience_years > 0:
             if exp_yrs >= jd.min_experience_years * 1.5:
-                concerns.append(f"Potentially overqualified ({exp_yrs:.0f} yrs vs {jd.min_experience_years:.0f} min) — flight risk")
+                concerns.append(
+                    f"Potentially overqualified ({exp_yrs:.0f} yrs vs {jd.min_experience_years:.0f} min) — flight risk"
+                )
             elif exp_yrs >= jd.min_experience_years:
-                strengths.append(f"Experience ({exp_yrs:.1f} yrs) matches requirement ({jd.min_experience_years:.0f}+ yrs)")
+                strengths.append(
+                    f"Experience ({exp_yrs:.1f} yrs) matches requirement ({jd.min_experience_years:.0f}+ yrs)"
+                )
             elif exp_yrs >= jd.min_experience_years * 0.7:
-                strengths.append(f"Nearly meets experience requirement ({exp_yrs:.1f} yrs vs {jd.min_experience_years:.0f} min)")
+                strengths.append(
+                    f"Nearly meets experience requirement ({exp_yrs:.1f} yrs vs {jd.min_experience_years:.0f} min)"
+                )
             else:
                 concerns.append(f"Under-experienced: {exp_yrs:.1f} yrs vs {jd.min_experience_years:.0f}+ required")
 
@@ -701,8 +1117,10 @@ class RecruitingEngineerAgent(_BaseAgent):
             strengths.append("GitHub profile available — portfolio evidence")
 
         # Compensation / market signals (inferred from seniority and location)
-        if any(loc in (candidate.location or "").lower()
-               for loc in ["san francisco", "new york", "london", "seattle", "bay area"]):
+        if any(
+            loc in (candidate.location or "").lower()
+            for loc in ["san francisco", "new york", "london", "seattle", "bay area"]
+        ):
             concerns.append("High-cost location — salary expectations may be above budget")
 
         # Overall talent assessment
@@ -718,19 +1136,37 @@ class CloudSolutionsArchitectAgent(_BaseAgent):
     focus_skills = _AWS_CLOUD_SKILLS
     weight = 0.14
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
 
         resume_lower = candidate.raw_text.lower()
 
         # AWS breadth — core services
-        core_aws = ["ec2", "s3", "rds", "lambda", "vpc", "iam", "cloudformation",
-                     "cloudwatch", "route 53", "eks", "ecs"]
+        core_aws = [
+            "ec2",
+            "s3",
+            "rds",
+            "lambda",
+            "vpc",
+            "iam",
+            "cloudformation",
+            "cloudwatch",
+            "route 53",
+            "eks",
+            "ecs",
+        ]
         aws_count = sum(1 for svc in core_aws if svc in resume_lower)
         if aws_count >= 7:
             strengths.append(f"Deep AWS breadth ({aws_count} core services)")
@@ -754,8 +1190,16 @@ class CloudSolutionsArchitectAgent(_BaseAgent):
             questions.append("How do you apply the AWS Well-Architected Framework in your designs?")
 
         # Serverless / modern patterns
-        serverless_terms = ["lambda", "serverless", "api gateway", "step functions",
-                            "dynamodb", "eventbridge", "sqs", "sns"]
+        serverless_terms = [
+            "lambda",
+            "serverless",
+            "api gateway",
+            "step functions",
+            "dynamodb",
+            "eventbridge",
+            "sqs",
+            "sns",
+        ]
         sl_count = sum(1 for t in serverless_terms if t in resume_lower)
         if sl_count >= 4:
             strengths.append("Strong serverless / event-driven architecture experience")
@@ -763,8 +1207,17 @@ class CloudSolutionsArchitectAgent(_BaseAgent):
             strengths.append("Some serverless experience")
 
         # Networking depth
-        net_terms = ["vpc", "subnet", "security group", "nacl", "transit gateway",
-                     "direct connect", "vpn", "route 53", "cloudfront"]
+        net_terms = [
+            "vpc",
+            "subnet",
+            "security group",
+            "nacl",
+            "transit gateway",
+            "direct connect",
+            "vpn",
+            "route 53",
+            "cloudfront",
+        ]
         net_count = sum(1 for t in net_terms if t in resume_lower)
         if net_count >= 4:
             strengths.append(f"Strong AWS networking knowledge ({net_count} concepts)")
@@ -773,8 +1226,10 @@ class CloudSolutionsArchitectAgent(_BaseAgent):
             skill_gaps.append("AWS networking")
 
         # Landing zone / multi-account
-        if any(t in resume_lower for t in ["landing zone", "control tower", "organizations",
-                                            "multi-account", "account factory"]):
+        if any(
+            t in resume_lower
+            for t in ["landing zone", "control tower", "organizations", "multi-account", "account factory"]
+        ):
             strengths.append("AWS Landing Zone / multi-account strategy experience")
         else:
             questions.append("Describe your experience with AWS multi-account strategy and landing zones.")
@@ -790,20 +1245,37 @@ class AWSMigrationEngineerAgent(_BaseAgent):
     focus_skills = _AWS_MIGRATION_SKILLS
     weight = 0.12
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
 
         resume_lower = candidate.raw_text.lower()
 
         # Migration methodology
-        migration_terms = ["migration", "migrate", "migrated", "lift and shift",
-                           "rehost", "replatform", "refactor", "re-architect",
-                           "6r", "7r", "cloud adoption"]
+        migration_terms = [
+            "migration",
+            "migrate",
+            "migrated",
+            "lift and shift",
+            "rehost",
+            "replatform",
+            "refactor",
+            "re-architect",
+            "6r",
+            "7r",
+            "cloud adoption",
+        ]
         mig_count = sum(1 for t in migration_terms if t in resume_lower)
         if mig_count >= 3:
             strengths.append(f"Strong migration methodology experience ({mig_count} migration concepts)")
@@ -815,9 +1287,18 @@ class AWSMigrationEngineerAgent(_BaseAgent):
             questions.append("Describe a large-scale cloud migration you've led or participated in.")
 
         # AWS migration tools
-        mig_tools = ["aws dms", "database migration", "aws mgn", "cloudendure",
-                      "application discovery", "migration hub", "aws sct",
-                      "schema conversion", "datasync", "snowball"]
+        mig_tools = [
+            "aws dms",
+            "database migration",
+            "aws mgn",
+            "cloudendure",
+            "application discovery",
+            "migration hub",
+            "aws sct",
+            "schema conversion",
+            "datasync",
+            "snowball",
+        ]
         tool_count = sum(1 for t in mig_tools if t in resume_lower)
         if tool_count >= 3:
             strengths.append(f"AWS migration tooling expertise ({tool_count} tools)")
@@ -828,22 +1309,22 @@ class AWSMigrationEngineerAgent(_BaseAgent):
             skill_gaps.append("AWS migration tools (DMS, MGN, SCT)")
 
         # On-premises / hybrid
-        if any(t in resume_lower for t in ["on-premises", "on-prem", "data center",
-                                            "datacenter", "vmware", "hyper-v"]):
+        if any(t in resume_lower for t in ["on-premises", "on-prem", "data center", "datacenter", "vmware", "hyper-v"]):
             strengths.append("On-premises / data center experience (migration source knowledge)")
         else:
             concerns.append("No on-premises infrastructure background evident")
 
         # Assessment / planning
-        if any(t in resume_lower for t in ["assessment", "discovery", "wave plan",
-                                            "dependency", "tco", "total cost"]):
+        if any(t in resume_lower for t in ["assessment", "discovery", "wave plan", "dependency", "tco", "total cost"]):
             strengths.append("Migration assessment and planning experience")
         else:
             questions.append("How do you approach migration assessment and wave planning?")
 
         # Database migration specific
-        if any(t in resume_lower for t in ["database migration", "dms", "schema conversion",
-                                            "oracle to", "sql server to", "rds"]):
+        if any(
+            t in resume_lower
+            for t in ["database migration", "dms", "schema conversion", "oracle to", "sql server to", "rds"]
+        ):
             strengths.append("Database migration experience")
 
         questions.append("Walk me through your approach to migrating a complex legacy application to AWS.")
@@ -857,20 +1338,38 @@ class CloudOperationsEngineerAgent(_BaseAgent):
     focus_skills = _CLOUD_OPS_SKILLS
     weight = 0.10
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
 
         resume_lower = candidate.raw_text.lower()
 
         # Day-2 operations
-        ops_terms = ["monitoring", "alerting", "incident", "patching", "backup",
-                     "disaster recovery", "runbook", "automation", "remediation",
-                     "change management", "itil", "on-call"]
+        ops_terms = [
+            "monitoring",
+            "alerting",
+            "incident",
+            "patching",
+            "backup",
+            "disaster recovery",
+            "runbook",
+            "automation",
+            "remediation",
+            "change management",
+            "itil",
+            "on-call",
+        ]
         ops_count = sum(1 for t in ops_terms if t in resume_lower)
         if ops_count >= 5:
             strengths.append(f"Strong day-2 operations experience ({ops_count} ops practices)")
@@ -881,8 +1380,16 @@ class CloudOperationsEngineerAgent(_BaseAgent):
             skill_gaps.append("cloud operations practices")
 
         # AWS ops tools
-        aws_ops = ["cloudwatch", "cloudtrail", "aws config", "systems manager",
-                    "ssm", "eventbridge", "auto scaling", "trusted advisor"]
+        aws_ops = [
+            "cloudwatch",
+            "cloudtrail",
+            "aws config",
+            "systems manager",
+            "ssm",
+            "eventbridge",
+            "auto scaling",
+            "trusted advisor",
+        ]
         aws_ops_count = sum(1 for t in aws_ops if t in resume_lower)
         if aws_ops_count >= 4:
             strengths.append(f"AWS operational tooling mastery ({aws_ops_count} tools)")
@@ -893,26 +1400,45 @@ class CloudOperationsEngineerAgent(_BaseAgent):
             skill_gaps.append("AWS operational tools (CloudWatch, Config, SSM)")
 
         # Cost optimization
-        if any(t in resume_lower for t in ["cost optim", "cost reduc", "cost sav",
-                                            "reserved instance", "savings plan",
-                                            "right-siz", "rightsiz", "cost explorer",
-                                            "finops", "compute optimizer"]):
+        if any(
+            t in resume_lower
+            for t in [
+                "cost optim",
+                "cost reduc",
+                "cost sav",
+                "reserved instance",
+                "savings plan",
+                "right-siz",
+                "rightsiz",
+                "cost explorer",
+                "finops",
+                "compute optimizer",
+            ]
+        ):
             strengths.append("Cost optimization / FinOps experience")
         else:
             concerns.append("No cost optimization experience mentioned")
             questions.append("How do you approach AWS cost optimization for enterprise workloads?")
 
         # DR / HA
-        if any(t in resume_lower for t in ["disaster recovery", "business continuity",
-                                            "rto", "rpo", "failover", "multi-region",
-                                            "high availability"]):
+        if any(
+            t in resume_lower
+            for t in [
+                "disaster recovery",
+                "business continuity",
+                "rto",
+                "rpo",
+                "failover",
+                "multi-region",
+                "high availability",
+            ]
+        ):
             strengths.append("DR/HA planning experience")
         else:
             questions.append("Describe your approach to disaster recovery planning on AWS.")
 
         # Governance / compliance
-        if any(t in resume_lower for t in ["governance", "tagging", "compliance",
-                                            "audit", "config rule", "guardrail"]):
+        if any(t in resume_lower for t in ["governance", "tagging", "compliance", "audit", "config rule", "guardrail"]):
             strengths.append("Cloud governance and compliance awareness")
 
         questions.append("How would you set up monitoring and alerting for a critical production workload?")
@@ -926,12 +1452,19 @@ class AWSPlatformEngineerAgent(_BaseAgent):
     focus_skills = _AWS_PLATFORM_SKILLS
     weight = 0.08
 
-    def _perspective_analysis(self, candidate, jd, score, verification,
-                               focus_found, focus_missing,
-                               domain_matched, domain_missing, base_score):
+    def _perspective_analysis(
+        self, candidate, jd, score, verification, focus_found, focus_missing, domain_matched, domain_missing, base_score
+    ):
         strengths, concerns, skill_gaps, questions = super()._perspective_analysis(
-            candidate, jd, score, verification, focus_found, focus_missing,
-            domain_matched, domain_missing, base_score,
+            candidate,
+            jd,
+            score,
+            verification,
+            focus_found,
+            focus_missing,
+            domain_matched,
+            domain_missing,
+            base_score,
         )
 
         resume_lower = candidate.raw_text.lower()
@@ -948,8 +1481,17 @@ class AWSPlatformEngineerAgent(_BaseAgent):
             skill_gaps.append("IaC (Terraform/CloudFormation)")
 
         # CI/CD pipeline
-        cicd_terms = ["ci/cd", "cicd", "pipeline", "codepipeline", "codebuild",
-                       "github actions", "jenkins", "gitlab ci", "argocd"]
+        cicd_terms = [
+            "ci/cd",
+            "cicd",
+            "pipeline",
+            "codepipeline",
+            "codebuild",
+            "github actions",
+            "jenkins",
+            "gitlab ci",
+            "argocd",
+        ]
         cicd_found = [t for t in cicd_terms if t in resume_lower]
         if cicd_found:
             strengths.append(f"CI/CD experience: {', '.join(cicd_found[:3])}")
@@ -958,8 +1500,7 @@ class AWSPlatformEngineerAgent(_BaseAgent):
             skill_gaps.append("CI/CD pipelines")
 
         # Container orchestration
-        container_terms = ["kubernetes", "k8s", "eks", "ecs", "fargate", "docker",
-                            "helm", "ecr", "container"]
+        container_terms = ["kubernetes", "k8s", "eks", "ecs", "fargate", "docker", "helm", "ecr", "container"]
         cont_count = sum(1 for t in container_terms if t in resume_lower)
         if cont_count >= 4:
             strengths.append(f"Strong containerization skills ({cont_count} container technologies)")
@@ -969,8 +1510,7 @@ class AWSPlatformEngineerAgent(_BaseAgent):
             concerns.append("Limited container/orchestration experience")
 
         # Security engineering
-        sec_tools = ["security hub", "guardduty", "inspector", "macie",
-                     "kms", "secrets manager", "waf", "shield"]
+        sec_tools = ["security hub", "guardduty", "inspector", "macie", "kms", "secrets manager", "waf", "shield"]
         sec_count = sum(1 for t in sec_tools if t in resume_lower)
         if sec_count >= 3:
             strengths.append(f"AWS security services proficiency ({sec_count} tools)")
@@ -978,7 +1518,7 @@ class AWSPlatformEngineerAgent(_BaseAgent):
             strengths.append("Some AWS security tooling experience")
 
         # Automation / scripting
-        auto_langs = [l for l in ["python", "bash", "powershell", "golang", "typescript"] if l in resume_lower]
+        auto_langs = [lang for lang in ["python", "bash", "powershell", "golang", "typescript"] if lang in resume_lower]
         if auto_langs:
             strengths.append(f"Platform automation languages: {', '.join(auto_langs)}")
         else:
@@ -1012,11 +1552,17 @@ _ALL_AGENTS = [
 ]
 
 # Public catalogue for UI agent picker
-AGENT_CATALOGUE = [
-    {"name": a.name, "persona": a.persona, "weight": a.weight,
-     "group": "Cloud & AWS" if any(k in a.name for k in ("Cloud", "AWS", "Migration"))
-              else "People & Hiring" if a.name in ("HR Manager", "Recruiting Engineer")
-              else "Software & Architecture"}
+AGENT_CATALOGUE: list[dict[str, Any]] = [
+    {
+        "name": a.name,
+        "persona": a.persona,
+        "weight": a.weight,
+        "group": "Cloud & AWS"
+        if any(k in a.name for k in ("Cloud", "AWS", "Migration"))
+        else "People & Hiring"
+        if a.name in ("HR Manager", "Recruiting Engineer")
+        else "Software & Architecture",
+    }
     for a in _ALL_AGENTS
 ]
 
@@ -1025,8 +1571,8 @@ def evaluate_candidate(
     candidate: CandidateProfile,
     jd: JDCriteria,
     score: CandidateScore,
-    verification: Optional[VerificationResults] = None,
-    selected_agents: Optional[list[str]] = None,
+    verification: VerificationResults | None = None,
+    selected_agents: list[str] | None = None,
 ) -> ConsensusResult:
     """Run agent evaluations and synthesise a consensus.
 
@@ -1035,10 +1581,7 @@ def evaluate_candidate(
             empty, all 11 agents are evaluated.  When a subset is provided
             only those agents participate and weights are renormalised.
     """
-    if selected_agents:
-        agents_to_run = [a for a in _ALL_AGENTS if a.name in selected_agents]
-    else:
-        agents_to_run = list(_ALL_AGENTS)
+    agents_to_run = [a for a in _ALL_AGENTS if a.name in selected_agents] if selected_agents else list(_ALL_AGENTS)
 
     # Renormalise weights so they still sum to 1.0 when a subset is used
     raw_weight_sum = sum(a.weight for a in agents_to_run)
@@ -1051,12 +1594,14 @@ def evaluate_candidate(
     for agent in agents_to_run:
         ev = agent.evaluate(candidate, jd, score, verification)
         evaluations.append(ev)
-        discussion.append(AgentDiscussion(
-            round_number=1,
-            agent_name=ev.agent_name,
-            message=f"[Initial Assessment] Score: {ev.score}/100 ({ev.grade}). "
-                    f"Recommendation: {ev.recommendation}. {ev.rationale}",
-        ))
+        discussion.append(
+            AgentDiscussion(
+                round_number=1,
+                agent_name=ev.agent_name,
+                message=f"[Initial Assessment] Score: {ev.score}/100 ({ev.grade}). "
+                f"Recommendation: {ev.recommendation}. {ev.rationale}",
+            )
+        )
 
     # --- Round 2: Real cross-perspective deliberation ---
     # Each agent reviews ALL other agents' evaluations and adjusts its score.
@@ -1073,8 +1618,18 @@ def evaluate_candidate(
     concern_counts: dict[str, int] = {}
     for c in all_concerns:
         c_lower = c.lower()
-        for bucket in ["security", "retention", "experience", "ops", "cloud",
-                        "quality", "skill", "delivery", "migration", "cost"]:
+        for bucket in [
+            "security",
+            "retention",
+            "experience",
+            "ops",
+            "cloud",
+            "quality",
+            "skill",
+            "delivery",
+            "migration",
+            "cost",
+        ]:
             if bucket in c_lower:
                 concern_counts[bucket] = concern_counts.get(bucket, 0) + 1
 
@@ -1084,12 +1639,8 @@ def evaluate_candidate(
     sre_ev = next((e for e in evaluations if e.agent_name == "SRE Engineer"), None)
     hr_ev = next((e for e in evaluations if e.agent_name == "HR Manager"), None)
     qa_ev = next((e for e in evaluations if e.agent_name == "QA Architect"), None)
-    po_ev = next((e for e in evaluations if e.agent_name == "Product Owner"), None)
     rec_ev = next((e for e in evaluations if e.agent_name == "Recruiting Engineer"), None)
     cloud_ev = next((e for e in evaluations if e.agent_name == "Cloud Solutions Architect"), None)
-    mig_ev = next((e for e in evaluations if e.agent_name == "AWS Migration Engineer"), None)
-    cops_ev = next((e for e in evaluations if e.agent_name == "Cloud Operations Engineer"), None)
-    plat_ev = next((e for e in evaluations if e.agent_name == "AWS Platform Engineer"), None)
 
     for ev in evaluations:
         old_score = ev.score
@@ -1102,43 +1653,56 @@ def evaluate_candidate(
             reasons.append(f"Security flagged critical gaps (sec score {sec_ev.score})")
 
         # --- Ops gaps affect cloud/platform agents ---
-        if sre_ev and sre_ev.score < 45 and ev.agent_name in (
-            "Cloud Solutions Architect", "AWS Platform Engineer", "Cloud Operations Engineer"
+        if (
+            sre_ev
+            and sre_ev.score < 45
+            and ev.agent_name in ("Cloud Solutions Architect", "AWS Platform Engineer", "Cloud Operations Engineer")
         ):
             adjustment -= 4
             reasons.append(f"SRE flags ops immaturity ({sre_ev.score}/100)")
 
         # --- HR retention risk affects all ---
-        if hr_ev and any("retention" in c.lower() for c in hr_ev.concerns):
-            if ev.agent_name != "HR Manager":
-                adjustment -= 2
-                reasons.append("HR flagged retention risk")
+        if hr_ev and any("retention" in c.lower() for c in hr_ev.concerns) and ev.agent_name != "HR Manager":
+            adjustment -= 2
+            reasons.append("HR flagged retention risk")
 
         # --- Quality gaps affect delivery assessments ---
-        if qa_ev and qa_ev.score < 45:
-            if ev.agent_name in ("Product Owner", "Application Architect", "SRE Engineer"):
-                adjustment -= 3
-                reasons.append(f"QA flagged quality gaps ({qa_ev.score}/100)")
+        if qa_ev and qa_ev.score < 45 and ev.agent_name in ("Product Owner", "Application Architect", "SRE Engineer"):
+            adjustment -= 3
+            reasons.append(f"QA flagged quality gaps ({qa_ev.score}/100)")
 
         # --- Strong architecture boosts cloud/ops confidence ---
-        if arch_ev and arch_ev.score >= 80:
-            if ev.agent_name in ("Cloud Solutions Architect", "AWS Platform Engineer",
-                                  "Cloud Operations Engineer", "SRE Engineer"):
-                adjustment += 3
-                reasons.append(f"Architect confirmed strong foundation ({arch_ev.score}/100)")
+        if (
+            arch_ev
+            and arch_ev.score >= 80
+            and ev.agent_name
+            in (
+                "Cloud Solutions Architect",
+                "AWS Platform Engineer",
+                "Cloud Operations Engineer",
+                "SRE Engineer",
+            )
+        ):
+            adjustment += 3
+            reasons.append(f"Architect confirmed strong foundation ({arch_ev.score}/100)")
 
         # --- Strong cloud skills boost migration/platform ---
-        if cloud_ev and cloud_ev.score >= 75:
-            if ev.agent_name in ("AWS Migration Engineer", "AWS Platform Engineer",
-                                  "Cloud Operations Engineer"):
-                adjustment += 2
-                reasons.append(f"Cloud architect endorses cloud competency ({cloud_ev.score}/100)")
+        if (
+            cloud_ev
+            and cloud_ev.score >= 75
+            and ev.agent_name in ("AWS Migration Engineer", "AWS Platform Engineer", "Cloud Operations Engineer")
+        ):
+            adjustment += 2
+            reasons.append(f"Cloud architect endorses cloud competency ({cloud_ev.score}/100)")
 
         # --- Recruiter sees overqualification → temper enthusiasm ---
-        if rec_ev and any("overqualified" in c.lower() for c in rec_ev.concerns):
-            if ev.agent_name in ("HR Manager", "Product Owner"):
-                adjustment -= 2
-                reasons.append("Recruiter flagged overqualification risk")
+        if (
+            rec_ev
+            and any("overqualified" in c.lower() for c in rec_ev.concerns)
+            and ev.agent_name in ("HR Manager", "Product Owner")
+        ):
+            adjustment -= 2
+            reasons.append("Recruiter flagged overqualification risk")
 
         # --- Panel consensus drag: if agent is far from average, pull toward center ---
         if abs(ev.score - avg_r1) > 20:
@@ -1153,16 +1717,19 @@ def evaluate_candidate(
 
         # Record discussion
         if reasons:
-            msg = (f"[Deliberation] Adjusted {old_score}→{ev.score} after reviewing panel feedback. "
-                   f"Factors: {'; '.join(reasons)}.")
+            msg = (
+                f"[Deliberation] Adjusted {old_score}→{ev.score} after reviewing panel feedback. "
+                f"Factors: {'; '.join(reasons)}."
+            )
         else:
-            msg = (f"[Deliberation] Score unchanged at {ev.score}. "
-                   f"No material cross-perspective conflicts found.")
-        discussion.append(AgentDiscussion(
-            round_number=2,
-            agent_name=ev.agent_name,
-            message=msg,
-        ))
+            msg = f"[Deliberation] Score unchanged at {ev.score}. No material cross-perspective conflicts found."
+        discussion.append(
+            AgentDiscussion(
+                round_number=2,
+                agent_name=ev.agent_name,
+                message=msg,
+            )
+        )
     # --- Round 3: Consensus (uses post-deliberation scores) ---
     # Weighted average (renormalised for subset)
     total_weight = sum(ev.weight for ev in evaluations) * weight_scale
@@ -1172,7 +1739,7 @@ def evaluate_candidate(
     # Confidence = inverse of score variance (higher agreement = higher confidence)
     avg = consensus_score
     variance = sum((ev.score - avg) ** 2 for ev in evaluations) / max(len(evaluations), 1)
-    std_dev = variance ** 0.5
+    std_dev = variance**0.5
     confidence = max(0.0, min(1.0, 1.0 - (std_dev / 50)))  # normalise: <50 std → good confidence
 
     # Risk flags
@@ -1200,16 +1767,18 @@ def evaluate_candidate(
                 all_questions.append(q)
 
     # Consensus discussion message
-    discussion.append(AgentDiscussion(
-        round_number=3,
-        agent_name="Moderator",
-        message=f"[Consensus] After reviewing all perspectives: "
-                f"Score {consensus_score}/100 ({_grade(consensus_score)}). "
-                f"Confidence: {confidence:.0%}. "
-                f"Recommendation: {_recommendation(consensus_score)}. "
-                f"Risk flags: {len(risk_flags)}. "
-                f"Interview focus areas: {len(all_questions)}.",
-    ))
+    discussion.append(
+        AgentDiscussion(
+            round_number=3,
+            agent_name="Moderator",
+            message=f"[Consensus] After reviewing all perspectives: "
+            f"Score {consensus_score}/100 ({_grade(consensus_score)}). "
+            f"Confidence: {confidence:.0%}. "
+            f"Recommendation: {_recommendation(consensus_score)}. "
+            f"Risk flags: {len(risk_flags)}. "
+            f"Interview focus areas: {len(all_questions)}.",
+        )
+    )
 
     return ConsensusResult(
         consensus_score=consensus_score,
@@ -1228,20 +1797,30 @@ def evaluate_candidate(
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _grade(score: float) -> str:
-    if score >= 90: return "A+"
-    if score >= 80: return "A"
-    if score >= 70: return "B+"
-    if score >= 60: return "B"
-    if score >= 50: return "C"
-    if score >= 40: return "D"
+    if score >= 90:
+        return "A+"
+    if score >= 80:
+        return "A"
+    if score >= 70:
+        return "B+"
+    if score >= 60:
+        return "B"
+    if score >= 50:
+        return "C"
+    if score >= 40:
+        return "D"
     return "F"
 
 
 def _recommendation(score: float) -> str:
-    if score >= 80: return "Strong Hire"
-    if score >= 65: return "Hire"
-    if score >= 50: return "Lean Hire"
+    if score >= 80:
+        return "Strong Hire"
+    if score >= 65:
+        return "Hire"
+    if score >= 50:
+        return "Lean Hire"
     return "No Hire"
 
 

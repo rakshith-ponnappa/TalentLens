@@ -1,8 +1,9 @@
 """
-llm_client.py  –  Thin wrapper around OpenAI / Anthropic.
+llm_client.py  -  Thin wrapper around OpenAI / Anthropic.
 Provides a single call_llm(prompt, system) → str function.
 Falls back to a pattern-only mode if no API key is configured.
 """
+
 from __future__ import annotations
 
 import json
@@ -11,18 +12,22 @@ from typing import Any
 
 from config import Config
 
+# Used when LLM_PROVIDER=anthropic but LLM_MODEL is unset or names another vendor's model.
+_ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-5-6"
 
 # --------------------------------------------------------------------------
 # Exceptions
 # --------------------------------------------------------------------------
 
+
 class NoLLMKeyError(RuntimeError):
-    """Raised when no LLM API key is configured – triggers heuristic fallback."""
+    """Raised when no LLM API key is configured - triggers heuristic fallback."""
 
 
 # --------------------------------------------------------------------------
 # Public interface
 # --------------------------------------------------------------------------
+
 
 def call_llm(prompt: str, system: str, cfg: Config) -> str:
     """Return a raw string from the configured LLM (expected to be JSON)."""
@@ -41,17 +46,19 @@ def call_llm_json(prompt: str, system: str, cfg: Config) -> dict[str, Any]:
     raw = call_llm(prompt, system, cfg)
     # Strip markdown code fences if present
     raw = re.sub(r"```(?:json)?", "", raw).strip().rstrip("`").strip()
-    return json.loads(raw)
+    data: dict[str, Any] = json.loads(raw)
+    return data
 
 
 # --------------------------------------------------------------------------
 # Provider implementations
 # --------------------------------------------------------------------------
 
+
 def _openai(prompt: str, system: str, cfg: Config) -> str:
     try:
-        from openai import OpenAI
         from openai import AuthenticationError as OAIAuthError
+        from openai import OpenAI
     except ImportError as exc:
         raise ImportError("Run: pip install openai") from exc
 
@@ -67,10 +74,8 @@ def _openai(prompt: str, system: str, cfg: Config) -> str:
             temperature=0.0,
         )
         return response.choices[0].message.content or ""
-    except OAIAuthError:
-        raise NoLLMKeyError(
-            "OpenAI API key is invalid or expired. Falling back to heuristic mode."
-        )
+    except OAIAuthError as exc:
+        raise NoLLMKeyError("OpenAI API key is invalid or expired. Falling back to heuristic mode.") from exc
 
 
 def _anthropic(prompt: str, system: str, cfg: Config) -> str:
@@ -83,13 +88,11 @@ def _anthropic(prompt: str, system: str, cfg: Config) -> str:
     try:
         client = anthropic.Anthropic(api_key=cfg.anthropic_api_key)
         message = client.messages.create(
-            model="claude-3-5-sonnet-20241022",
+            model=cfg.llm_model if cfg.llm_model.startswith("claude") else _ANTHROPIC_DEFAULT_MODEL,
             max_tokens=4096,
             system=system + "\nAlways respond with valid JSON only.",
             messages=[{"role": "user", "content": prompt}],
         )
-        return message.content[0].text
-    except AnthAuthError:
-        raise NoLLMKeyError(
-            "Anthropic API key is invalid or expired. Falling back to heuristic mode."
-        )
+        return "".join(block.text for block in message.content if block.type == "text")
+    except AnthAuthError as exc:
+        raise NoLLMKeyError("Anthropic API key is invalid or expired. Falling back to heuristic mode.") from exc

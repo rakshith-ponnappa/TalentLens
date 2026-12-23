@@ -1,28 +1,26 @@
 """
-dashboard.py  –  Executive-grade resume screening dashboard (Streamlit).
+dashboard.py  -  Executive-grade resume screening dashboard (Streamlit).
 
 Run:  streamlit run dashboard.py
 """
+
 from __future__ import annotations
 
 import sys
-import time
 from pathlib import Path
 
-import streamlit as st
-import plotly.graph_objects as go
-import plotly.express as px
 import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
 
 # Ensure local imports work
 sys.path.insert(0, str(Path(__file__).parent))
 
 from config import load_config
-from jd_analyzer import analyze_jd
+from jd_analyzer import analyze_jd, analyze_jd_text, upload_path
 from resume_parser import parse_resume
-from scorer import score_candidate, rank_candidates
+from scorer import rank_candidates, score_candidate
 from verifier import run_verification
-from models import CandidateScore, JDCriteria
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -37,7 +35,8 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 # Custom CSS for executive look
 # ---------------------------------------------------------------------------
-st.markdown("""
+st.markdown(
+    """
 <style>
     /* Main font */
     html, body, [class*="css"] {
@@ -119,18 +118,23 @@ st.markdown("""
         color: #e2e8f0;
     }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 
 # ---------------------------------------------------------------------------
 # Header
 # ---------------------------------------------------------------------------
-st.markdown("""
+st.markdown(
+    """
 <div class="main-header">
     <h1>📋 Resume Screener Pro</h1>
     <p>AI-Powered Candidate Screening • Skills Matching • Background Verification • Executive Dashboard</p>
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -145,7 +149,7 @@ if "jd_text" not in st.session_state:
 
 
 # ---------------------------------------------------------------------------
-# Sidebar – Upload Phase
+# Sidebar - Upload Phase
 # ---------------------------------------------------------------------------
 with st.sidebar:
     st.markdown("### 📄 Upload Job Description")
@@ -167,7 +171,7 @@ with st.sidebar:
 
     st.markdown("---")
     run_verify = st.checkbox("Run Background Verification", value=True)
-    run_btn = st.button("🚀 Screen Candidates", type="primary", use_container_width=True)
+    run_btn = st.button("🚀 Screen Candidates", type="primary", width="stretch")
 
     st.markdown("---")
     st.markdown("### ⚙️ Scoring Weights")
@@ -186,7 +190,7 @@ with st.sidebar:
 def _save_upload(uploaded_file) -> Path:
     tmp = Path(__file__).parent / "data" / ".tmp"
     tmp.mkdir(exist_ok=True)
-    p = tmp / uploaded_file.name
+    p = upload_path(tmp, uploaded_file.name)
     p.write_bytes(uploaded_file.read())
     uploaded_file.seek(0)
     return p
@@ -207,9 +211,9 @@ if run_btn:
     cfg.weights.semantic = w_sem
 
     # Parse JD
-    jd_source = None
+    jd_source: str | Path | None = None
     if jd_file:
-        jd_source = str(_save_upload(jd_file))
+        jd_source = _save_upload(jd_file)
     elif jd_paste.strip():
         jd_source = jd_paste.strip()
     else:
@@ -217,7 +221,7 @@ if run_btn:
         st.stop()
 
     with st.spinner("📄 Analyzing Job Description…"):
-        jd = analyze_jd(jd_source, cfg)
+        jd = analyze_jd(jd_source, cfg) if isinstance(jd_source, Path) else analyze_jd_text(jd_source, cfg)
         st.session_state.jd_criteria = jd
         st.session_state.jd_text = jd.raw_text[:500]
 
@@ -234,7 +238,7 @@ if run_btn:
             candidates.append(parse_resume(str(p), cfg))
         except Exception as e:
             st.warning(f"Failed to parse {rf.name}: {e}")
-        progress.progress((i + 1) / len(resume_files), text=f"Parsed {i+1}/{len(resume_files)} resumes")
+        progress.progress((i + 1) / len(resume_files), text=f"Parsed {i + 1}/{len(resume_files)} resumes")
     progress.empty()
 
     if not candidates:
@@ -248,9 +252,9 @@ if run_btn:
         for i, cand in enumerate(candidates):
             try:
                 verifications[cand.name] = run_verification(cand, cfg)
-            except Exception:
-                pass
-            progress.progress((i + 1) / len(candidates), text=f"Verified {i+1}/{len(candidates)}")
+            except Exception as exc:
+                st.warning(f"Verification failed for {cand.name}, shown as unverified: {exc}")
+            progress.progress((i + 1) / len(candidates), text=f"Verified {i + 1}/{len(candidates)}")
         progress.empty()
 
     # Score
@@ -275,25 +279,37 @@ if jd:
     st.markdown('<div class="section-header">📋 Job Description Summary</div>', unsafe_allow_html=True)
     col1, col2, col3, col4 = st.columns(4)
     with col1:
-        st.markdown(f"""<div class="metric-card">
+        st.markdown(
+            f"""<div class="metric-card">
             <div class="value">{len(jd.required_skills)}</div>
             <div class="label">Required Skills</div>
-        </div>""", unsafe_allow_html=True)
+        </div>""",
+            unsafe_allow_html=True,
+        )
     with col2:
-        st.markdown(f"""<div class="metric-card">
+        st.markdown(
+            f"""<div class="metric-card">
             <div class="value">{jd.min_experience_years:.0f}+</div>
             <div class="label">Min Experience (yrs)</div>
-        </div>""", unsafe_allow_html=True)
+        </div>""",
+            unsafe_allow_html=True,
+        )
     with col3:
-        st.markdown(f"""<div class="metric-card">
+        st.markdown(
+            f"""<div class="metric-card">
             <div class="value">{jd.role_level}</div>
             <div class="label">Role Level</div>
-        </div>""", unsafe_allow_html=True)
+        </div>""",
+            unsafe_allow_html=True,
+        )
     with col4:
-        st.markdown(f"""<div class="metric-card">
+        st.markdown(
+            f"""<div class="metric-card">
             <div class="value">{jd.education_level}</div>
             <div class="label">Education</div>
-        </div>""", unsafe_allow_html=True)
+        </div>""",
+            unsafe_allow_html=True,
+        )
 
     with st.expander("View Full JD Details", expanded=False):
         st.write(f"**Title:** {jd.title}")
@@ -345,24 +361,26 @@ if scores:
         ident = s.verification.identity
         id_score = f"{ident.overall_identity_score:.0%}" if ident else "N/A"
 
-        rows.append({
-            "Rank": s.rank,
-            "Candidate": s.candidate.name,
-            "Score": f"{s.overall_score:.1f}",
-            "Grade": s.grade,
-            "Skills Match": f"{req_match}/{req_total} ({req_match/max(req_total,1):.0%})",
-            "Experience": f"{s.candidate.total_experience_years:.1f} yrs",
-            "Trust": f"{s.verification.overall_trust_score:.0%}",
-            "LinkedIn": li_status,
-            "Identity": id_score,
-            "Companies": f"{co_verified}/{co_total}",
-            "Email": s.candidate.email,
-        })
+        rows.append(
+            {
+                "Rank": s.rank,
+                "Candidate": s.candidate.name,
+                "Score": f"{s.overall_score:.1f}",
+                "Grade": s.grade,
+                "Skills Match": f"{req_match}/{req_total} ({req_match / max(req_total, 1):.0%})",
+                "Experience": f"{s.candidate.total_experience_years:.1f} yrs",
+                "Trust": f"{s.verification.overall_trust_score:.0%}",
+                "LinkedIn": li_status,
+                "Identity": id_score,
+                "Companies": f"{co_verified}/{co_total}",
+                "Email": s.candidate.email,
+            }
+        )
 
     df = pd.DataFrame(rows)
     st.dataframe(
         df,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         column_config={
             "Rank": st.column_config.NumberColumn("Rank", width="small"),
@@ -379,42 +397,54 @@ if scores:
 
         fig_bar = go.Figure()
         names = [s.candidate.name for s in scores]
-        fig_bar.add_trace(go.Bar(
-            x=names,
-            y=[s.breakdown.required_skills for s in scores],
-            name="Required Skills",
-            marker_color="#3b82f6",
-        ))
-        fig_bar.add_trace(go.Bar(
-            x=names,
-            y=[s.breakdown.preferred_skills for s in scores],
-            name="Preferred Skills",
-            marker_color="#8b5cf6",
-        ))
-        fig_bar.add_trace(go.Bar(
-            x=names,
-            y=[s.breakdown.experience for s in scores],
-            name="Experience",
-            marker_color="#06b6d4",
-        ))
-        fig_bar.add_trace(go.Bar(
-            x=names,
-            y=[s.breakdown.education for s in scores],
-            name="Education",
-            marker_color="#10b981",
-        ))
-        fig_bar.add_trace(go.Bar(
-            x=names,
-            y=[s.breakdown.certifications for s in scores],
-            name="Certifications",
-            marker_color="#f59e0b",
-        ))
-        fig_bar.add_trace(go.Bar(
-            x=names,
-            y=[s.breakdown.semantic_similarity for s in scores],
-            name="Semantic Match",
-            marker_color="#ef4444",
-        ))
+        fig_bar.add_trace(
+            go.Bar(
+                x=names,
+                y=[s.breakdown.required_skills for s in scores],
+                name="Required Skills",
+                marker_color="#3b82f6",
+            )
+        )
+        fig_bar.add_trace(
+            go.Bar(
+                x=names,
+                y=[s.breakdown.preferred_skills for s in scores],
+                name="Preferred Skills",
+                marker_color="#8b5cf6",
+            )
+        )
+        fig_bar.add_trace(
+            go.Bar(
+                x=names,
+                y=[s.breakdown.experience for s in scores],
+                name="Experience",
+                marker_color="#06b6d4",
+            )
+        )
+        fig_bar.add_trace(
+            go.Bar(
+                x=names,
+                y=[s.breakdown.education for s in scores],
+                name="Education",
+                marker_color="#10b981",
+            )
+        )
+        fig_bar.add_trace(
+            go.Bar(
+                x=names,
+                y=[s.breakdown.certifications for s in scores],
+                name="Certifications",
+                marker_color="#f59e0b",
+            )
+        )
+        fig_bar.add_trace(
+            go.Bar(
+                x=names,
+                y=[s.breakdown.semantic_similarity for s in scores],
+                name="Semantic Match",
+                marker_color="#ef4444",
+            )
+        )
         fig_bar.update_layout(
             barmode="stack",
             template="plotly_dark",
@@ -424,7 +454,7 @@ if scores:
             margin=dict(l=40, r=40, t=40, b=40),
             legend=dict(orientation="h", y=-0.15),
         )
-        st.plotly_chart(fig_bar, use_container_width=True)
+        st.plotly_chart(fig_bar, width="stretch")
 
     # -----------------------------------------------------------------------
     # Candidate Detail Cards
@@ -432,8 +462,10 @@ if scores:
     st.markdown('<div class="section-header">👤 Candidate Details</div>', unsafe_allow_html=True)
 
     for s in scores:
-        with st.expander(f"{'🥇' if s.rank == 1 else '🥈' if s.rank == 2 else '🥉' if s.rank == 3 else '👤'} #{s.rank} — {s.candidate.name}  |  {s.overall_score:.1f}/100  |  Grade: {s.grade}", expanded=(s.rank == 1)):
-
+        with st.expander(
+            f"{'🥇' if s.rank == 1 else '🥈' if s.rank == 2 else '🥉' if s.rank == 3 else '👤'} #{s.rank} — {s.candidate.name}  |  {s.overall_score:.1f}/100  |  Grade: {s.grade}",
+            expanded=(s.rank == 1),
+        ):
             # Top-level candidate info
             info_col1, info_col2, info_col3 = st.columns(3)
             with info_col1:
@@ -456,18 +488,27 @@ if scores:
                 b = s.breakdown
                 radar_cats = ["Required Skills", "Preferred", "Experience", "Education", "Certs", "Semantic"]
                 radar_max = [w_req, w_pref, w_exp, w_edu, w_cert, w_sem]
-                radar_vals = [b.required_skills, b.preferred_skills, b.experience, b.education, b.certifications, b.semantic_similarity]
-                radar_pct = [v / m * 100 if m > 0 else 0 for v, m in zip(radar_vals, radar_max)]
+                radar_vals = [
+                    b.required_skills,
+                    b.preferred_skills,
+                    b.experience,
+                    b.education,
+                    b.certifications,
+                    b.semantic_similarity,
+                ]
+                radar_pct = [v / m * 100 if m > 0 else 0 for v, m in zip(radar_vals, radar_max, strict=True)]
 
                 fig_radar = go.Figure()
-                fig_radar.add_trace(go.Scatterpolar(
-                    r=radar_pct + [radar_pct[0]],
-                    theta=radar_cats + [radar_cats[0]],
-                    fill="toself",
-                    fillcolor="rgba(59, 130, 246, 0.2)",
-                    line=dict(color="#3b82f6", width=2),
-                    name=s.candidate.name,
-                ))
+                fig_radar.add_trace(
+                    go.Scatterpolar(
+                        r=[*radar_pct, radar_pct[0]],
+                        theta=[*radar_cats, radar_cats[0]],
+                        fill="toself",
+                        fillcolor="rgba(59, 130, 246, 0.2)",
+                        line=dict(color="#3b82f6", width=2),
+                        name=s.candidate.name,
+                    )
+                )
                 fig_radar.update_layout(
                     polar=dict(
                         radialaxis=dict(visible=True, range=[0, 100], showticklabels=False),
@@ -479,18 +520,32 @@ if scores:
                     height=300,
                     margin=dict(l=60, r=60, t=30, b=30),
                 )
-                st.plotly_chart(fig_radar, use_container_width=True)
+                st.plotly_chart(fig_radar, width="stretch")
 
             with detail_c2:
                 st.markdown("**Score Points**")
                 score_data = {
-                    "Category": ["Required Skills", "Preferred Skills", "Experience", "Education", "Certifications", "Semantic Sim"],
-                    "Points": [b.required_skills, b.preferred_skills, b.experience, b.education, b.certifications, b.semantic_similarity],
+                    "Category": [
+                        "Required Skills",
+                        "Preferred Skills",
+                        "Experience",
+                        "Education",
+                        "Certifications",
+                        "Semantic Sim",
+                    ],
+                    "Points": [
+                        b.required_skills,
+                        b.preferred_skills,
+                        b.experience,
+                        b.education,
+                        b.certifications,
+                        b.semantic_similarity,
+                    ],
                     "Max": [w_req, w_pref, w_exp, w_edu, w_cert, w_sem],
                 }
                 score_df = pd.DataFrame(score_data)
                 score_df["%"] = (score_df["Points"] / score_df["Max"] * 100).round(0).astype(int).astype(str) + "%"
-                st.dataframe(score_df, hide_index=True, use_container_width=True)
+                st.dataframe(score_df, hide_index=True, width="stretch")
                 st.markdown(f"**Total: {s.overall_score:.1f} / 100**")
 
             # Skills detail
@@ -528,15 +583,15 @@ if scores:
                 li = s.verification.linkedin
                 if li:
                     if li.url_resolves:
-                        st.write(f"✅ Profile verified")
+                        st.write("✅ Profile verified")
                         st.write(f"   Authenticity: {li.authenticity_score:.0%}")
                     elif li.url:
-                        st.write(f"⚠️ URL found but not verified")
+                        st.write("⚠️ URL found but not verified")
                     else:
-                        st.write(f"❌ No profile found")
+                        st.write("❌ No profile found")
                     if li.notes:
                         st.caption(li.notes[:150])
-                    for flag in (li.red_flags or []):
+                    for flag in li.red_flags or []:
                         st.warning(flag)
 
                 st.markdown("**🆔 Identity Score**")
@@ -549,7 +604,9 @@ if scores:
                 st.markdown("**📧 Email Verification**")
                 if ident and ident.email:
                     em = ident.email
-                    st.write(f"{'✅' if em.format_valid else '❌'} Format | {'✅' if em.mx_record_exists else '❌'} MX | {em.domain_type}")
+                    st.write(
+                        f"{'✅' if em.format_valid else '❌'} Format | {'✅' if em.mx_record_exists else '❌'} MX | {em.domain_type}"
+                    )
                     st.caption(f"Domain: {em.domain}")
 
                 st.markdown("**🎓 Education**")
@@ -569,7 +626,9 @@ if scores:
             if s.candidate.experience:
                 st.markdown("**💼 Work History**")
                 for exp in s.candidate.experience:
-                    st.write(f"• **{exp.title}** at **{exp.company}** ({exp.start_date} – {exp.end_date}, {exp.duration_months} months)")
+                    st.write(
+                        f"• **{exp.title}** at **{exp.company}** ({exp.start_date} - {exp.end_date}, {exp.duration_months} months)"
+                    )
 
             # Certifications
             if s.verification.certifications:
@@ -578,14 +637,15 @@ if scores:
                     icon = "✅" if cert.found_in_registry else "❓"
                     st.write(f"{icon} {cert.name} — {cert.issuer}")
 
-
     # -----------------------------------------------------------------------
     # Export
     # -----------------------------------------------------------------------
     st.markdown("---")
     if st.button("📥 Download JSON Report"):
         import json
+
         from report_generator import _score_to_dict
+
         data = {
             "generated_at": pd.Timestamp.now().isoformat(),
             "job_title": jd.title,
@@ -600,7 +660,8 @@ if scores:
 
 elif not jd:
     # Welcome screen
-    st.markdown("""
+    st.markdown(
+        """
     <div style="text-align: center; padding: 4rem 2rem;">
         <h2 style="color: #64748b;">Welcome to Resume Screener Pro</h2>
         <p style="color: #94a3b8; font-size: 1.1rem; max-width: 600px; margin: 1rem auto;">
@@ -622,7 +683,9 @@ elif not jd:
             </div>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
     st.markdown("---")
     st.markdown("### Features")

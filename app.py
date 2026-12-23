@@ -4,6 +4,7 @@ TalentLens Pro — Streamlit Multipage Dashboard Entry Point.
 Launch with:
     streamlit run app.py --server.port 8503
 """
+
 from __future__ import annotations
 
 import streamlit as st
@@ -21,7 +22,8 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 # Global CSS
 # ---------------------------------------------------------------------------
-st.markdown("""
+st.markdown(
+    """
 <style>
 /* Dark theme overrides for professional look */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
@@ -108,7 +110,9 @@ st.markdown("""
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 # ---------------------------------------------------------------------------
 # Navigation
@@ -145,17 +149,21 @@ with st.sidebar:
         st.warning("No JD loaded — start with JD Management")
 
     st.divider()
-    st.markdown("""
+    st.markdown(
+        """
     <div style="font-size:0.75rem; color:#64748b; text-align:center;">
         TalentLens Pro v3.0<br>
         11 AI Agents · 164+ Skills<br>
         9-Layer Verification
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
 
 # Main content — show Welcome if no page navigation
-st.markdown("""
+st.markdown(
+    """
 <div style="text-align: center; padding: 3rem 0;">
     <h1 style="font-size: 3rem; font-weight: 800; background: linear-gradient(135deg, #38bdf8, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
         TalentLens Pro
@@ -165,7 +173,9 @@ st.markdown("""
         9-layer verification, and intelligent pipeline management.
     </p>
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 # Quick stats
 col1, col2, col3, col4 = st.columns(4)

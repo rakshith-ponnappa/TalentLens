@@ -30,7 +30,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install ruff
-        run: pip install ruff
+        run: pip install "ruff==0.17.8"
 
       - name: Ruff lint
         run: ruff check . --output-format=github
@@ -234,11 +234,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [test]
-    if: always()
+    # Report on failing tests too, but not when the test job never ran.
+    if: ${{ !cancelled() && needs.test.result != 'skipped' }}
 
     steps:
-      - uses: actions/checkout@v4
-
       - name: Download Allure results
         uses: actions/download-artifact@v4
         with:
@@ -246,12 +245,16 @@ jobs:
           path: allure-results
           merge-multiple: true
 
-      - name: Generate Allure report
-        uses: simple-elf/allure-report-action@v1.12
+      # Allure 3 needs Node.js 22.18 or newer.
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
         with:
-          allure_results: allure-results
-          allure_report: allure-report
-          allure_history: allure-history
+          node-version: "24"
+
+      - name: Generate Allure report
+        run: npx --yes "allure@${ALLURE_VERSION}" generate allure-results -o allure-report
+        env:
+          ALLURE_VERSION: "3.34.1"
 
       - name: Upload Allure report
         uses: actions/upload-artifact@v4

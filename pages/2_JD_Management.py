@@ -1,6 +1,7 @@
 """
 Page 2: JD Management — Upload, parse, analyze, and score Job Descriptions.
 """
+
 from __future__ import annotations
 
 import sys
@@ -11,10 +12,10 @@ import streamlit as st
 # Add parent to path for imports
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from config import load_config
-from jd_analyzer import analyze_jd
-from jd_quality import analyze_jd_quality
 from archetypes import classify_role
+from config import load_config
+from jd_analyzer import analyze_jd, upload_path
+from jd_quality import analyze_jd_quality
 
 st.header("📋 JD Management")
 
@@ -34,7 +35,7 @@ with tab_upload:
         # Save to temp
         tmp_dir = Path(__file__).resolve().parent.parent / "data" / ".tmp"
         tmp_dir.mkdir(parents=True, exist_ok=True)
-        tmp_path = tmp_dir / uploaded.name
+        tmp_path = upload_path(tmp_dir, uploaded.name)
         tmp_path.write_bytes(uploaded.read())
         st.session_state["_jd_upload_path"] = str(tmp_path)
         st.success(f"Uploaded: {uploaded.name}")
@@ -55,6 +56,7 @@ with tab_paste:
 with tab_saved:
     try:
         from history import get_all_jds
+
         saved = get_all_jds()
         if saved:
             names = [j.get("name", f"JD #{j.get('id', '?')}") for j in saved]
@@ -63,7 +65,7 @@ with tab_saved:
                 jd_data = next(j for j in saved if j.get("name", "") == selected)
                 tmp_dir = Path(__file__).resolve().parent.parent / "data" / ".tmp"
                 tmp_dir.mkdir(parents=True, exist_ok=True)
-                tmp_path = tmp_dir / f"saved_{selected}.txt"
+                tmp_path = tmp_dir / f"saved_{jd_data['id']}.txt"
                 tmp_path.write_text(jd_data.get("jd_text", ""), encoding="utf-8")
                 st.session_state["_jd_upload_path"] = str(tmp_path)
                 st.success(f"Loaded: {selected}")
@@ -78,7 +80,7 @@ with tab_saved:
 
 st.divider()
 
-if st.button("🔍 Parse & Analyze JD", type="primary", use_container_width=True):
+if st.button("🔍 Parse & Analyze JD", type="primary", width="stretch"):
     jd_path = st.session_state.get("_jd_upload_path")
     if not jd_path:
         st.error("Upload or paste a JD first.")
@@ -86,7 +88,7 @@ if st.button("🔍 Parse & Analyze JD", type="primary", use_container_width=True
         cfg = load_config()
 
         with st.spinner("Parsing Job Description..."):
-            jd_criteria = analyze_jd(jd_path, cfg)
+            jd_criteria = analyze_jd(Path(jd_path), cfg)
             st.session_state["jd_criteria"] = jd_criteria
 
         with st.spinner("Analyzing JD quality..."):
@@ -122,7 +124,7 @@ if "jd_criteria" in st.session_state:
         st.markdown(f"**Required Skills ({len(jd.required_skills)})**")
         skill_html = " ".join(
             f'<span style="display:inline-block;background:rgba(56,189,248,0.15);color:#38bdf8;'
-            f'border:1px solid rgba(56,189,248,0.3);padding:0.2rem 0.6rem;margin:0.15rem;'
+            f"border:1px solid rgba(56,189,248,0.3);padding:0.2rem 0.6rem;margin:0.15rem;"
             f'border-radius:6px;font-size:0.85rem">{s}</span>'
             for s in jd.required_skills
         )
@@ -132,7 +134,7 @@ if "jd_criteria" in st.session_state:
         st.markdown(f"**Preferred Skills ({len(jd.preferred_skills)})**")
         skill_html = " ".join(
             f'<span style="display:inline-block;background:rgba(167,139,250,0.15);color:#a78bfa;'
-            f'border:1px solid rgba(167,139,250,0.3);padding:0.2rem 0.6rem;margin:0.15rem;'
+            f"border:1px solid rgba(167,139,250,0.3);padding:0.2rem 0.6rem;margin:0.15rem;"
             f'border-radius:6px;font-size:0.85rem">{s}</span>'
             for s in jd.preferred_skills
         )
