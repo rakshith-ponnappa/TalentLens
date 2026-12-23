@@ -12,6 +12,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from config import load_config
+from jd_analyzer import upload_path
 from pipeline import Stage, add_candidate
 from red_flags import detect_red_flags
 from resume_parser import parse_resume
@@ -69,7 +70,7 @@ if st.button("🚀 Screen All Resumes", type="primary", width="stretch", disable
 
     for f in uploaded_files:
         # Save temp file
-        tmp_path = tmp_dir / f.name
+        tmp_path = upload_path(tmp_dir, f.name)
         tmp_path.write_bytes(f.read())
 
         # Parse

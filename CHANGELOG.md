@@ -11,6 +11,11 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 - Resume redaction: names, contact details, links and personal details are replaced with placeholders before an LLM call (`LLM_REDACT_PII`, on by default)
 - `python main.py redact <resume>` prints the text an LLM provider would receive
 
+### Security
+- Text pasted into a dashboard is never treated as a file path, and upload names cannot leave the temporary folder
+- LinkedIn checks only request linkedin.com hosts
+- Experience patterns no longer slow down on long runs of digits
+
 ### Changed
 - Dependency floors raised and unused packages removed
 - `LLM_MODEL` now also applies to the Anthropic provider

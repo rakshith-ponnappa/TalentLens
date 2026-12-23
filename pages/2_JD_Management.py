@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from archetypes import classify_role
 from config import load_config
-from jd_analyzer import analyze_jd
+from jd_analyzer import analyze_jd, upload_path
 from jd_quality import analyze_jd_quality
 
 st.header("📋 JD Management")
@@ -35,7 +35,7 @@ with tab_upload:
         # Save to temp
         tmp_dir = Path(__file__).resolve().parent.parent / "data" / ".tmp"
         tmp_dir.mkdir(parents=True, exist_ok=True)
-        tmp_path = tmp_dir / uploaded.name
+        tmp_path = upload_path(tmp_dir, uploaded.name)
         tmp_path.write_bytes(uploaded.read())
         st.session_state["_jd_upload_path"] = str(tmp_path)
         st.success(f"Uploaded: {uploaded.name}")
@@ -65,7 +65,7 @@ with tab_saved:
                 jd_data = next(j for j in saved if j.get("name", "") == selected)
                 tmp_dir = Path(__file__).resolve().parent.parent / "data" / ".tmp"
                 tmp_dir.mkdir(parents=True, exist_ok=True)
-                tmp_path = tmp_dir / f"saved_{selected}.txt"
+                tmp_path = tmp_dir / f"saved_{jd_data['id']}.txt"
                 tmp_path.write_text(jd_data.get("jd_text", ""), encoding="utf-8")
                 st.session_state["_jd_upload_path"] = str(tmp_path)
                 st.success(f"Loaded: {selected}")
@@ -88,7 +88,7 @@ if st.button("🔍 Parse & Analyze JD", type="primary", width="stretch"):
         cfg = load_config()
 
         with st.spinner("Parsing Job Description..."):
-            jd_criteria = analyze_jd(jd_path, cfg)
+            jd_criteria = analyze_jd(Path(jd_path), cfg)
             st.session_state["jd_criteria"] = jd_criteria
 
         with st.spinner("Analyzing JD quality..."):

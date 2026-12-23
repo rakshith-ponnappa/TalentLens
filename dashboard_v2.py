@@ -39,7 +39,7 @@ from history import (
     save_session,
 )
 from interview_gen import generate_questionnaire
-from jd_analyzer import analyze_jd
+from jd_analyzer import analyze_jd, analyze_jd_text, upload_path
 from resume_parser import parse_resume
 from scorer import compute_skill_gap, rank_candidates, score_candidate
 from verifier import run_verification
@@ -166,7 +166,7 @@ with st.sidebar:
 def _save_upload(uploaded_file) -> Path:
     tmp = Path(__file__).parent / "data" / ".tmp"
     tmp.mkdir(exist_ok=True)
-    p: Path = tmp / uploaded_file.name
+    p = upload_path(tmp, uploaded_file.name)
     p.write_bytes(uploaded_file.read())
     uploaded_file.seek(0)
     return p
@@ -206,9 +206,9 @@ if run_btn:
     cfg.weights.certifications = w_cert
     cfg.weights.semantic = w_sem
 
-    jd_source = None
+    jd_source: str | Path | None = None
     if jd_file:
-        jd_source = str(_save_upload(jd_file))
+        jd_source = _save_upload(jd_file)
     elif jd_paste.strip():
         jd_source = jd_paste.strip()
     else:
@@ -216,7 +216,7 @@ if run_btn:
         st.stop()
 
     with st.spinner("📄 Analyzing Job Description…"):
-        jd = analyze_jd(jd_source, cfg)
+        jd = analyze_jd(jd_source, cfg) if isinstance(jd_source, Path) else analyze_jd_text(jd_source, cfg)
         st.session_state.jd_criteria = jd
         st.session_state.jd_text = jd.raw_text[:500]
 

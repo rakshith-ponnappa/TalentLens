@@ -28,8 +28,12 @@ def analyze_jd(source: str | Path, cfg: Config | None = None) -> JDCriteria:
     Returns a populated JDCriteria.
     Falls back to heuristic (pattern-based) parsing if no LLM key is set.
     """
+    return analyze_jd_text(extract_text(source), cfg)
+
+
+def analyze_jd_text(text: str, cfg: Config | None = None) -> JDCriteria:
+    """Like analyze_jd, but never reads a file. Use it for text typed into a web form."""
     cfg = cfg or load_config()
-    text = extract_text(source)
     try:
         return _parse_with_llm(text, cfg)
     except NoLLMKeyError:
@@ -61,6 +65,14 @@ def resolve_source_path(source: str | Path) -> Path | None:
     if isinstance(source, Path) or p.suffix.lower() in _DOCUMENT_SUFFIXES:
         raise FileNotFoundError(f"File not found: {source}")
     return None
+
+
+def upload_path(directory: Path, filename: str) -> Path:
+    """Path for an uploaded file inside `directory`, ignoring any folders in the client's file name."""
+    name = filename.replace("\\", "/").rsplit("/", 1)[-1].replace("\0", "")
+    if name in ("", ".", ".."):
+        raise ValueError("Invalid file name")
+    return directory / name
 
 
 def extract_text(source: str | Path) -> str:

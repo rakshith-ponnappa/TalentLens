@@ -54,6 +54,7 @@ from models import (
     IdentityVerification,
     WebPresenceCheck,
 )
+from verifier_linkedin import is_linkedin_url
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ _TIMEOUT = 8
 
 def verify_identity(candidate: CandidateProfile) -> IdentityVerification:
     """Run all non-LinkedIn verification checks and return an aggregate result."""
-    has_linkedin = bool(candidate.linkedin_url and "linkedin.com" in candidate.linkedin_url.lower())
+    has_linkedin = bool(candidate.linkedin_url) and is_linkedin_url(candidate.linkedin_url)
 
     email_result = verify_email(candidate.email, candidate.experience)
     edu_results = verify_education(candidate.education)

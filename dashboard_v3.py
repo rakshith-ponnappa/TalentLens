@@ -50,7 +50,7 @@ from history import (
     update_jd,
 )
 from interview_gen import export_questionnaire_docx, generate_questionnaire
-from jd_analyzer import analyze_jd
+from jd_analyzer import analyze_jd, analyze_jd_text, upload_path
 from resume_parser import parse_resume
 from scorer import compute_skill_gap, rank_candidates, score_candidate
 from verifier import run_verification
@@ -581,7 +581,7 @@ _had_saved_session = _restore_state_from_disk()
 def _save_upload(uploaded_file) -> Path:
     tmp = Path(__file__).parent / "data" / ".tmp"
     tmp.mkdir(exist_ok=True)
-    p: Path = tmp / uploaded_file.name
+    p = upload_path(tmp, uploaded_file.name)
     p.write_bytes(uploaded_file.read())
     uploaded_file.seek(0)
     return p
@@ -591,7 +591,7 @@ def _save_upload_from_bytes(name: str, data: bytes) -> Path:
     """Save cached file bytes to disk, return path."""
     tmp = Path(__file__).parent / "data" / ".tmp"
     tmp.mkdir(exist_ok=True)
-    p = tmp / name
+    p = upload_path(tmp, name)
     p.write_bytes(data)
     return p
 
@@ -1115,7 +1115,7 @@ elif selected_page == "📄 JD Management":
                     tags = [t.strip() for t in jd_tags_str.split(",") if t.strip()] if jd_tags_str else []
                     try:
                         cfg = load_config()
-                        jd_criteria = analyze_jd(jd_text_input, cfg)
+                        jd_criteria = analyze_jd_text(jd_text_input, cfg)
                         from history import _safe_asdict
 
                         jd_data = _safe_asdict(jd_criteria)
@@ -1130,7 +1130,7 @@ elif selected_page == "📄 JD Management":
                 with st.spinner("Analyzing…"):
                     try:
                         cfg = load_config()
-                        preview_jd = analyze_jd(jd_text_input, cfg)
+                        preview_jd = analyze_jd_text(jd_text_input, cfg)
                         st.write(f"**Title:** {preview_jd.title}")
                         st.write(f"**Level:** {preview_jd.role_level} | **Industry:** {preview_jd.industry}")
                         st.write(
@@ -1298,7 +1298,7 @@ elif selected_page == "📄 JD Management":
                         tags.append(ai_industry.lower())
                     try:
                         cfg = load_config()
-                        jd_criteria = analyze_jd(generated_jd, cfg)
+                        jd_criteria = analyze_jd_text(generated_jd, cfg)
                         from history import _safe_asdict
 
                         jd_data = _safe_asdict(jd_criteria)
@@ -1357,7 +1357,7 @@ elif selected_page == "🔍 Screening":
     st.markdown('<div class="sec-header">📄 Step 1 — Select Job Description</div>', unsafe_allow_html=True)
     jd_source_method = st.radio("JD Source:", ["Select Saved JD", "Upload New JD", "Paste JD Text"], horizontal=True)
 
-    jd_source = None
+    jd_source: str | Path | None = None
     jd_text_for_screen = ""
 
     if jd_source_method == "Select Saved JD":
@@ -1394,7 +1394,7 @@ elif selected_page == "🔍 Screening":
             "Upload JD (PDF/DOCX/TXT)", type=["pdf", "docx", "doc", "txt"], key="screen_jd_upload"
         )
         if jd_file:
-            jd_source = str(_save_upload(jd_file))
+            jd_source = _save_upload(jd_file)
 
     else:
         jd_text_for_screen = st.text_area("Paste JD text:", height=200, key="screen_jd_paste")
@@ -1518,7 +1518,7 @@ elif selected_page == "🔍 Screening":
         # Stage 1: JD Analysis
         with st.spinner(""):
             pipeline_status.markdown("🔄 **Stage 1/5** — Analyzing Job Description…")
-            jd = analyze_jd(jd_source, cfg)
+            jd = analyze_jd(jd_source, cfg) if isinstance(jd_source, Path) else analyze_jd_text(jd_source, cfg)
             st.session_state.jd_criteria = jd
             st.session_state.jd_text = jd.raw_text[:500]
 

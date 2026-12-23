@@ -25,6 +25,7 @@ from __future__ import annotations
 import re
 import time
 from difflib import SequenceMatcher
+from urllib.parse import urlsplit
 
 import requests
 from requests.exceptions import RequestException
@@ -48,8 +49,20 @@ _TIMEOUT = 10
 # --------------------------------------------------------------------------
 
 
+def is_linkedin_url(url: str) -> bool:
+    """True only when the host is linkedin.com, so a resume cannot make us request another address."""
+    if "\\" in url:  # parsers disagree on where the host ends
+        return False
+    try:
+        parts = urlsplit(url.strip() if "://" in url else f"https://{url.strip()}")
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and (host == "linkedin.com" or host.endswith(".linkedin.com"))
+
+
 def verify_linkedin(url: str, candidate_name: str = "") -> LinkedInVerification:
-    if not url or "linkedin.com" not in url.lower():
+    if not url or not is_linkedin_url(url):
         return LinkedInVerification(
             url=url,
             url_resolves=False,

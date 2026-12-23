@@ -17,7 +17,7 @@ from models import CandidateProfile, VerificationResults
 from verifier_certs import verify_certs
 from verifier_company import verify_companies
 from verifier_identity import verify_identity
-from verifier_linkedin import discover_linkedin, verify_linkedin
+from verifier_linkedin import discover_linkedin, is_linkedin_url, verify_linkedin
 
 
 def run_verification(
@@ -34,7 +34,7 @@ def run_verification(
     cert_results = verify_certs(candidate.certifications)
 
     # --- LinkedIn --------------------------------------------------------
-    has_linkedin = bool(candidate.linkedin_url and "linkedin.com" in candidate.linkedin_url.lower())
+    has_linkedin = bool(candidate.linkedin_url) and is_linkedin_url(candidate.linkedin_url)
     if has_linkedin:
         li_result = verify_linkedin(candidate.linkedin_url, candidate.name)
     else:

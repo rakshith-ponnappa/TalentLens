@@ -261,18 +261,18 @@ def extract_certs(text: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 _EXP_PATTERNS = [
-    re.compile(r"(\d+)\s*(?:to|-)\s*(\d+)\s*years?", re.I),
-    re.compile(r"(\d+)\+\s*years?", re.I),
-    re.compile(r"minimum\s+(?:of\s+)?(\d+)\s*years?", re.I),
-    re.compile(r"at\s+least\s+(\d+)\s*years?", re.I),
-    re.compile(r"(\d+)\s*years?\s+(?:of\s+)?experience", re.I),
-    re.compile(r"experience\s+(?:of\s+)?(\d+)\s*years?", re.I),
+    re.compile(r"(?<!\d)(\d{1,2})\s{0,5}(?:to|-)\s{0,5}(\d{1,2})\s{0,5}years?", re.I),
+    re.compile(r"(?<!\d)(\d{1,2})\+\s{0,5}years?", re.I),
+    re.compile(r"minimum\s{1,5}(?:of\s{1,5})?(\d{1,2})\s{0,5}years?", re.I),
+    re.compile(r"at\s{1,5}least\s{1,5}(\d{1,2})\s{0,5}years?", re.I),
+    re.compile(r"(?<!\d)(\d{1,2})\s{0,5}years?\s{1,5}(?:of\s{1,5})?experience", re.I),
+    re.compile(r"experience\s{1,5}(?:of\s{1,5})?(\d{1,2})\s{0,5}years?", re.I),
 ]
 
 
 def extract_experience_range(text: str) -> tuple[float, float]:
     """Return (min_years, max_years). max=0 means no upper bound stated."""
-    m = re.search(r"(\d+)\s*(?:to|-)\s*(\d+)\s*years?", text, re.I)
+    m = re.search(r"(?<!\d)(\d{1,2})\s{0,5}(?:to|-)\s{0,5}(\d{1,2})\s{0,5}years?", text, re.I)
     if m:
         return float(m.group(1)), float(m.group(2))
     for pat in _EXP_PATTERNS:
